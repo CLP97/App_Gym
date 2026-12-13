@@ -1,0 +1,1380 @@
+"use strict";
+
+/* ---------- definición de las rutinas ---------- */
+const P=["peso","reps"], R=["reps"], S=["seg"], D=["peso","metros"];
+const RUTINAS={
+  s1:{nombre:"Sesión 1",sub:"Inferior + Push",ejercicios:[
+    {n:"Salto al cajón",o:"4×3",c:R,d:120,t:"Aterrizaje silencioso, no la altura"},
+    {n:"Sentadilla goblet",o:"4×5-6",c:P,d:165,t:"Mancuerna pegada al pecho, talones en el suelo"},
+    {n:"Peso muerto rumano",o:"4×5-6",c:P,d:150,t:"Bisagra de cadera, rodillas fijas"},
+    {n:"Press inclinado mancuernas",o:"4×8-10",c:P,d:105},
+    {n:"Press militar mancuernas",o:"3×8-10",c:P,d:90},
+    {n:"Fondos",o:"3×máx",c:R,d:90},
+    {n:"Tríceps en polea",o:"3×12-15",c:P,d:60},
+    {n:"Pallof press",o:"3×10 c/lado",c:P,d:60,t:"El objetivo es no girar"}]},
+  s2:{nombre:"Sesión 2",sub:"Inferior + Pull",ejercicios:[
+    {n:"Sentadilla búlgara",o:"4×8-10 c/pierna",c:P,d:105,t:"Paso largo, empuje con el talón"},
+    {n:"Puente glúteo 1 pierna",o:"3×10-12 c/lado",c:P,d:60,t:"Sin arquear la lumbar"},
+    {n:"Jalón al pecho",o:"4×8-10",c:P,d:105},
+    {n:"Remo bajo",o:"4×12-15",c:P,d:90},
+    {n:"Rueda abdominal",o:"3×8-12",c:R,d:60,t:"Pelvis metida, costillas abajo"},
+    {n:"Farmer's carry",o:"3×40 m",c:D,d:60,t:"Sin muñequeras"},
+    {n:"Plancha lateral",o:"3×30-45 s c/lado",c:S,d:45},
+    {n:"Sentadilla isométrica",o:"3×45 s",c:S,d:60,t:"Posición de ataque"}]},
+  s1c:{nombre:"Sesión 1 corta",sub:"40 minutos",ejercicios:[
+    {n:"Salto al cajón",o:"2×3",c:R,d:90},
+    {n:"Sentadilla goblet",o:"3×5-6",c:P,d:150},
+    {n:"Peso muerto rumano",o:"3×8-10",c:P,d:120},
+    {n:"Press inclinado mancuernas",o:"3×8",c:P,d:90},
+    {n:"Pallof press",o:"2×10 c/lado",c:P,d:45}]},
+  s2c:{nombre:"Sesión 2 corta",sub:"40 minutos",ejercicios:[
+    {n:"Sentadilla búlgara",o:"3×8-10 c/pierna",c:P,d:105},
+    {n:"Jalón al pecho",o:"3×8-10",c:P,d:90},
+    {n:"Remo bajo",o:"3×12",c:P,d:90},
+    {n:"Rueda abdominal",o:"2×10",c:R,d:60}]},
+  libre:{nombre:"Sesión libre",sub:"Sin rutina guardada",ejercicios:[]}
+};
+const SERIES=o=>{const m=String(o).match(/^(\d+)×/);return m?+m[1]:3};
+const UNI={peso:"",reps:"reps",seg:"seg",metros:"m"};
+const etiqueta=c=>c==="peso"?unidad:UNI[c];
+
+/* dibujos esquemáticos, 48×48, originales */
+const FIG={
+"Salto al cajón":`<rect class="eq" x="27" y="29" width="17" height="15" rx="1"/><circle class="hd" cx="13" cy="11" r="3"/><path class="s" d="M13 14 L15 23M14 17 L7 13M15 23 L21 26 L19 32M15 23 L20 31"/><path class="gr" d="M20 17 q7 -6 12 -1"/>`,
+"Sentadilla goblet":`<circle class="hd" cx="17" cy="9" r="3"/><path class="s" d="M17 12 L20 25M20 25 L31 27 L30 44M25 44 L35 44M17 14 L12 18 L14 22"/><rect class="eqf" x="13" y="15" width="9" height="8" rx="2"/>`,
+"Peso muerto rumano":`<circle class="hd" cx="10" cy="14" r="3"/><path class="s" d="M13 15 L27 20M27 20 L30 31 L29 44M24 44 L34 44M21 18 L22 31"/><path class="eq" d="M15 32 L29 32"/>`,
+"Press inclinado mancuernas":`<path class="gr" d="M11 40 L31 24"/><circle class="hd" cx="12" cy="24" r="3"/><path class="s" d="M15 26 L28 36 L23 44M17 27 L18 16M24 32 L25 20"/><path class="eq" d="M13 15 L23 15M20 19 L30 19"/>`,
+"Press militar mancuernas":`<circle class="hd" cx="24" cy="16" r="3.2"/><path class="s" d="M24 19 L24 32M24 32 L19 44M24 32 L29 44M24 22 L17 20 L17 12M24 22 L31 20 L31 12"/><rect class="eqf" x="12" y="7" width="10" height="4.5" rx="1.5"/><rect class="eqf" x="26" y="7" width="10" height="4.5" rx="1.5"/>`,
+"Fondos":`<path class="gr" d="M11 24 L11 44M37 24 L37 44"/><path class="eq" d="M8 23 L40 23"/><circle class="hd" cx="24" cy="15" r="3"/><path class="s" d="M24 18 L24 30M24 30 L20 38 L26 40M24 21 L15 23M24 21 L33 23"/>`,
+"Tríceps en polea":`<path class="eq" d="M30 4 L30 21"/><circle class="hd" cx="17" cy="13" r="3"/><path class="s" d="M17 16 L19 29M19 29 L15 44M19 29 L24 44M19 19 L25 24 L29 21"/>`,
+"Pallof press":`<path class="gr" d="M43 8 L43 32"/><path class="eq" d="M33 19 L43 19"/><circle class="hd" cx="21" cy="12" r="3"/><path class="s" d="M21 15 L21 29M21 29 L16 44M21 29 L26 44M21 19 L33 19"/>`,
+"Sentadilla búlgara":`<rect class="gr" x="29" y="29" width="15" height="3" rx="1"/><circle class="hd" cx="16" cy="11" r="3"/><path class="s" d="M16 14 L17 26M17 26 L14 35 L14 44M10 44 L19 44M17 26 L27 31 L33 29"/>`,
+"Puente glúteo 1 pierna":`<path class="gr" d="M4 44 L44 44"/><circle class="hd" cx="9" cy="37" r="3"/><path class="s" d="M12 36 L23 28M23 28 L27 37 L25 44M23 28 L37 23"/>`,
+"Jalón al pecho":`<path class="eq" d="M13 7 L35 7"/><path class="gr" d="M24 7 L24 3M19 33 L35 33"/><circle class="hd" cx="23" cy="18" r="3"/><path class="s" d="M23 21 L24 32M23 23 L16 10M23 23 L31 10M24 32 L18 37 L18 44"/>`,
+"Remo bajo":`<path class="gr" d="M38 14 L38 34"/><path class="eq" d="M26 24 L38 24"/><circle class="hd" cx="13" cy="16" r="3"/><path class="s" d="M13 19 L15 31M15 31 L29 33 L35 28M14 22 L26 24"/>`,
+"Rueda abdominal":`<path class="gr" d="M4 44 L44 44"/><circle class="eq" cx="36" cy="38" r="6"/><circle class="hd" cx="11" cy="29" r="3"/><path class="s" d="M14 30 L24 34M24 34 L22 43M14 30 L30 36"/>`,
+"Farmer's carry":`<circle class="hd" cx="24" cy="11" r="3.2"/><path class="s" d="M24 14 L24 28M24 28 L19 41M24 28 L29 41M24 17 L17 18 L17 28M24 17 L31 18 L31 28"/><rect class="eqf" x="12" y="28" width="10" height="4.5" rx="1.5"/><rect class="eqf" x="26" y="28" width="10" height="4.5" rx="1.5"/>`,
+"Plancha lateral":`<path class="gr" d="M4 43 L44 43"/><circle class="hd" cx="11" cy="21" r="3"/><path class="s" d="M14 23 L39 39M14 23 L12 33 L9 43M16 19 L17 9"/>`,
+"Sentadilla isométrica":`<path class="eq" d="M31 13 L40 13"/><circle class="hd" cx="17" cy="12" r="3"/><path class="s" d="M17 15 L22 26M22 26 L31 29 L29 43M25 43 L35 43M18 18 L25 21 L31 15"/>`,
+"Dominadas":`<path class="eq" d="M10 7 L38 7"/><circle class="hd" cx="24" cy="18" r="3"/><path class="s" d="M24 21 L24 33M24 33 L20 43M24 33 L28 43M24 22 L17 9M24 22 L31 9"/>`,
+"Colgado en barra":`<path class="eq" d="M10 7 L38 7"/><circle class="hd" cx="24" cy="17" r="3"/><path class="s" d="M24 20 L24 36M24 36 L21 44M24 36 L27 44M24 20 L21 9M24 20 L27 9"/>`,
+"Press banca":`<rect class="gr" x="8" y="31" width="32" height="3" rx="1"/><circle class="hd" cx="12" cy="26" r="3"/><path class="s" d="M15 28 L30 30 L34 42M18 28 L18 19M28 29 L28 19"/><path class="eq" d="M12 17 L34 17"/>`,
+"Remo con barra":`<circle class="hd" cx="11" cy="15" r="3"/><path class="s" d="M14 16 L28 21M28 21 L31 32 L30 44M25 44 L35 44M21 19 L21 27"/><path class="eq" d="M14 28 L28 28"/>`,
+"Curl barra Z":`<circle class="hd" cx="24" cy="12" r="3.2"/><path class="s" d="M24 15 L24 31M24 31 L20 44M24 31 L28 44M24 18 L18 27 L20 21M24 18 L30 27 L28 21"/><path class="eq" d="M17 20 L31 20"/>`,
+"Elevaciones laterales":`<circle class="hd" cx="24" cy="12" r="3.2"/><path class="s" d="M24 15 L24 31M24 31 L20 44M24 31 L28 44M24 18 L13 20M24 18 L35 20"/><rect class="eqf" x="5" y="18" width="9" height="4.5" rx="1.5"/><rect class="eqf" x="34" y="18" width="9" height="4.5" rx="1.5"/>`,
+"Plancha frontal":`<path class="gr" d="M4 43 L44 43"/><circle class="hd" cx="11" cy="25" r="3"/><path class="s" d="M14 27 L39 38M14 27 L12 36 L8 43M39 38 L41 43M25 32 L23 43"/>`,
+"Hip thrust":`<rect class="gr" x="4" y="26" width="13" height="3" rx="1"/><circle class="hd" cx="10" cy="22" r="3"/><path class="s" d="M13 24 L26 28M26 28 L33 37 L32 44M28 44 L38 44"/><path class="eq" d="M21 26 L31 26"/>`,
+"Zancadas caminando":`<circle class="hd" cx="20" cy="10" r="3"/><path class="s" d="M20 13 L21 25M21 25 L32 31 L31 43M27 43 L37 43M21 25 L13 34 L10 43M7 43 L16 43"/>`,
+"Prensa":`<path class="gr" d="M5 38 L22 38"/><circle class="hd" cx="10" cy="31" r="3"/><path class="s" d="M13 32 L24 34M24 34 L32 27 L38 31"/><path class="eq" d="M34 17 L44 33"/>`,
+"Mariposa (pec deck)":`<path class="eq" d="M11 18 L11 32M37 18 L37 32"/><circle class="hd" cx="24" cy="11" r="3.4"/><path class="s" d="M24 15 L24 32M24 19 C18 19 15 22 15 26M24 19 C30 19 33 22 33 26"/><path class="gr" d="M14 38 L34 38"/>`,
+"Mariposa inversa (pec deck)":`<path class="eq" d="M16 33 L32 33"/><circle class="hd" cx="24" cy="11" r="3.4"/><path class="s" d="M24 15 L24 30M24 19 C18 19 14 21 11 25M24 19 C30 19 34 21 37 25"/><path class="gr" d="M14 39 L34 39"/>`,
+"Cruce de poleas":`<path class="eq" d="M7 8 L19 22M41 8 L29 22"/><circle class="hd" cx="24" cy="13" r="3.4"/><path class="s" d="M24 17 L24 31M24 20 L19 22M24 20 L29 22M24 31 L20 41M24 31 L28 41"/><path class="gr" d="M13 43 L35 43"/>`,
+"Curl en polea baja":`<path class="gr" d="M7 42 L41 42"/><circle class="eqf" cx="12" cy="38" r="3"/><path class="eq" d="M12 35 L27 23"/><circle class="hd" cx="28" cy="11" r="3.4"/><path class="s" d="M28 15 L28 30M28 30 L24 42M28 30 L32 42M28 19 L24 25 L27 23"/>`,
+"Flexión de cadera en polea":`<path class="gr" d="M6 42 L42 42"/><circle class="eqf" cx="10" cy="38" r="3"/><path class="eq" d="M10 35 L22 21"/><circle class="hd" cx="31" cy="11" r="3.4"/><path class="s" d="M31 15 L29 28M29 28 L33 42M29 28 L20 27 L22 21"/>`,
+"_":`<circle class="eqf" cx="11" cy="24" r="5"/><circle class="eqf" cx="37" cy="24" r="5"/><path class="eq" d="M16 24 L32 24"/>`
+};
+
+/* biblioteca: p=peso+reps, r=reps, s=segundos, d=peso+metros */
+const TIPO={p:P,r:R,s:S,d:D};
+const BIBLIOTECA=[
+["Piernas",[["Sentadilla goblet","p","Cuádriceps"],["Sentadilla trasera","p","Cuádriceps"],
+  ["Sentadilla frontal","p","Cuádriceps"],["Prensa","p","Cuádriceps"],
+  ["Sentadilla búlgara","p","Glúteos"],["Zancadas caminando","p","Cuádriceps"],
+  ["Step-up al cajón","p","Glúteos"],["Peso muerto rumano","p","Isquios"],
+  ["Peso muerto rumano a 1 pierna","p","Isquios"],["Hip thrust","p","Glúteos"],
+  ["Puente glúteo 1 pierna","p","Glúteos"],["Extensión de cuádriceps","p","Cuádriceps"],
+  ["Curl femoral","p","Isquios"],["Elevación de gemelos","p","Gemelos"],
+  ["Salto al cajón","r","Cuádriceps"],["Sentadilla isométrica","s","Cuádriceps"],
+  ["Sentadilla hack","p","Cuádriceps"],["Peso muerto convencional","p","Isquios"],
+  ["Elevación de gemelos sentado","p","Gemelos"],["Abductores en máquina","p","Glúteos"],
+  ["Aductores en máquina","p","Glúteos"],["Patada de glúteo en polea","p","Glúteos"],
+  ["Flexión de cadera en polea","p","Cuádriceps"]]],
+["Empuje",[["Press banca","p","Pecho"],["Press banca mancuernas","p","Pecho"],
+  ["Press inclinado mancuernas","p","Pecho"],["Aperturas","p","Pecho"],
+  ["Press militar mancuernas","p","Hombro"],["Press militar barra","p","Hombro"],
+  ["Elevaciones laterales","p","Hombro"],["Fondos","r","Tríceps"],["Tríceps en polea","p","Tríceps"],
+  ["Press francés","p","Tríceps"],["Extensión de tríceps sobre la cabeza","p","Tríceps"],
+  ["Mariposa (pec deck)","p","Pecho"],["Cruce de poleas","p","Pecho"],
+  ["Press de pecho en máquina","p","Pecho"],["Press de hombro en máquina","p","Hombro"],
+  ["Flexiones de brazos","r","Pecho"],["Fondos en banco","r","Tríceps"]]],
+["Tirón",[["Dominadas","r","Espalda"],["Jalón al pecho","p","Espalda"],["Jalón agarre neutro","p","Espalda"],
+  ["Remo bajo","p","Espalda"],["Remo con barra","p","Espalda"],["Remo con mancuerna a 1 brazo","p","Espalda"],
+  ["Remo en máquina","p","Espalda"],["Pull over en polea","p","Espalda"],["Face pull","p","Hombro"],
+  ["Hombro trasero en polea","p","Hombro"],["Encogimientos de trapecio","p","Trapecio"],
+  ["Curl barra Z","p","Bíceps"],["Curl martillo","p","Bíceps"],["Curl con mancuernas","p","Bíceps"],
+  ["Mariposa inversa (pec deck)","p","Hombro"],["Curl en polea baja","p","Bíceps"],
+  ["Curl predicador","p","Bíceps"],["Remo en T","p","Espalda"],["Dominadas asistidas","r","Espalda"]]],
+["Core y agarre",[["Rueda abdominal","r","Core"],["Plancha frontal","s","Core"],["Plancha lateral","s","Core"],
+  ["Pallof press","p","Core"],["Dead bug","r","Core"],["Bird dog","r","Core"],
+  ["Elevación de piernas colgado","r","Core"],["Farmer's carry","d","Agarre"],
+  ["Suitcase carry","d","Agarre"],["Colgado en barra","s","Agarre"],["Isométrico de cuello","s","Cuello"],
+  ["Crunch en polea","p","Core"],["Giro ruso","p","Core"],
+  ["Elevación de rodillas en paralelas","r","Core"]]]
+];
+const SECTORES=["Cuádriceps","Glúteos","Isquios","Gemelos","Pecho","Hombro","Tríceps","Espalda","Bíceps","Trapecio","Core","Agarre","Cuello"];
+const sectorDe=n=>{const p=misEjercicios.find(e=>e.n===n); if(p) return p.m||"";
+  for(const[,ls]of BIBLIOTECA){const h=ls.find(([x])=>x===n); if(h) return h[2]} return ""};
+
+/* zona del cuerpo de una rutina, deducida de sus ejercicios */
+const ZONA_DE={Cuádriceps:"Inferior",Glúteos:"Inferior",Isquios:"Inferior",Gemelos:"Inferior",
+  Pecho:"Superior",Hombro:"Superior",Tríceps:"Superior",Espalda:"Superior",Bíceps:"Superior",Trapecio:"Superior",
+  Core:"Core",Agarre:"Core",Cuello:"Core"};
+const ZONAS=["Inferior","Superior","Core","Mixta","Sin ejercicios"];
+function zonaRutina(r){
+  const ejs=(r&&r.ejercicios)||[];
+  if(!ejs.length) return "Sin ejercicios";
+  const cuenta={};
+  let clasificados=0;
+  ejs.forEach(e=>{const z=ZONA_DE[sectorDe(e.n)]; if(z){cuenta[z]=(cuenta[z]||0)+1; clasificados++}});
+  if(!clasificados) return "Mixta";
+  const [zona,n]=Object.entries(cuenta).sort((a,b)=>b[1]-a[1])[0];
+  return n/clasificados>=0.6 ? zona : "Mixta";          // una zona domina, o es mixta
+}
+const BASES=["s1","s2","s1c","s2c"];
+const basesVisibles=()=>BASES.filter(k=>!basesOcultas.includes(k));
+/* tus rutinas y las base se clasifican con el mismo criterio */
+function todasLasRutinas(){
+  return rutinasPropias.map(r=>({...r,clave:"c:"+r.id,base:false}))
+    .concat(basesVisibles().map(k=>({...RUTINAS[k],id:k,clave:k,base:true})));
+}
+function porZona(lista){
+  const g=new Map();
+  lista.forEach(r=>{const z=zonaRutina(r); if(!g.has(z)) g.set(z,[]); g.get(z).push(r)});
+  return ZONAS.filter(z=>g.has(z)).map(z=>({zona:z,items:g.get(z)}));
+}
+const normal=t=>String(t).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
+
+/* una pista de técnica por ejercicio */
+const TIP={
+"Sentadilla goblet":"Mancuerna pegada al pecho, talones clavados en el suelo",
+"Sentadilla trasera":"Rodillas hacia las puntas de los pies, pecho arriba",
+"Sentadilla frontal":"Codos altos, torso vertical",
+"Prensa":"No bloquees las rodillas arriba",
+"Sentadilla búlgara":"Paso largo, empuja con el talón de adelante",
+"Zancadas caminando":"Rodilla trasera casi al suelo, torso recto",
+"Step-up al cajón":"Sube con el talón, sin impulsarte con la pierna de atrás",
+"Peso muerto rumano":"Bisagra de cadera, rodillas con flexión fija",
+"Peso muerto rumano a 1 pierna":"Cadera cuadrada, no la abras al bajar",
+"Hip thrust":"Mentón al pecho, aprieta un segundo arriba",
+"Puente glúteo 1 pierna":"Empuja con el talón, sin arquear la lumbar",
+"Extensión de cuádriceps":"Baja controlado, no sueltes el peso",
+"Curl femoral":"Cadera pegada al banco todo el recorrido",
+"Elevación de gemelos":"Rango completo y pausa arriba",
+"Salto al cajón":"Aterrizaje silencioso: importa cómo caes, no la altura",
+"Sentadilla isométrica":"Posición de ataque: rodillas y codos flectados",
+"Press banca":"Escápulas juntas y pies firmes en el suelo",
+"Press banca mancuernas":"Baja hasta sentir el pecho, sin rebotar",
+"Press inclinado mancuernas":"Codos a 45°, no completamente abiertos",
+"Aperturas":"Codos levemente flectados y fijos todo el movimiento",
+"Press militar mancuernas":"Costillas abajo, no arquees la espalda",
+"Press militar barra":"Aprieta glúteos y pasa la barra cerca de la cara",
+"Elevaciones laterales":"Liviano, sube solo hasta la altura del hombro",
+"Fondos":"Hasta donde aguante la técnica, no al fallo total",
+"Tríceps en polea":"Codos pegados al cuerpo, mueve solo el antebrazo",
+"Press francés":"Codos quietos apuntando al techo",
+"Extensión de tríceps sobre la cabeza":"Codos cerca de las orejas",
+"Dominadas":"Pecho al frente, sin balanceo",
+"Jalón al pecho":"Lleva los codos al bolsillo, no tires con los brazos",
+"Jalón agarre neutro":"Baja los hombros antes de empezar a tirar",
+"Remo bajo":"Pecho arriba, no redondees la espalda",
+"Remo con barra":"Torso casi paralelo al suelo, barra al ombligo",
+"Remo con mancuerna a 1 brazo":"Tira con el dorsal, sin girar el torso",
+"Remo en máquina":"Aprieta las escápulas al final del recorrido",
+"Pull over en polea":"Brazos casi rectos, el movimiento sale del dorsal",
+"Face pull":"Manos a la altura de las orejas, peso liviano",
+"Hombro trasero en polea":"Liviano, sin ayudarte con el trapecio",
+"Encogimientos de trapecio":"Solo sube y baja, no gires los hombros",
+"Curl barra Z":"Codos fijos al costado del cuerpo",
+"Curl martillo":"Codo adelante y palmas enfrentadas",
+"Curl con mancuernas":"Sin impulso de cadera",
+"Rueda abdominal":"Pelvis metida y costillas abajo; para antes de arquearte",
+"Plancha frontal":"Cadera en línea, no la dejes caer",
+"Plancha lateral":"Codo bajo el hombro y cadera arriba",
+"Pallof press":"El objetivo es no girar, no empujar",
+"Dead bug":"Lumbar pegada al suelo todo el rato",
+"Bird dog":"Sin rotar la cadera al estirar",
+"Elevación de piernas colgado":"Sube con el abdomen, no con las piernas",
+"Farmer's carry":"Sin muñequeras: el agarre es el punto",
+"Suitcase carry":"No te inclines hacia el lado del peso",
+"Colgado en barra":"Hombros activos y respira",
+"Isométrico de cuello":"Presión suave, cuatro direcciones",
+"Sentadilla hack":"Espalda pegada al respaldo, baja controlado",
+"Peso muerto convencional":"Barra rozando las canillas, espalda neutra",
+"Elevación de gemelos sentado":"Pausa arriba, baja hasta estirar del todo",
+"Abductores en máquina":"Abre sin despegar la espalda del respaldo",
+"Aductores en máquina":"Cierra controlado, sin golpear las placas",
+"Patada de glúteo en polea":"Empuja con el talón, sin arquear la espalda",
+"Flexión de cadera en polea":"Rodilla al pecho como en la pedaleada, torso firme",
+"Mariposa (pec deck)":"Codos a la altura del pecho, junta sin golpear",
+"Cruce de poleas":"Codos algo flexionados, cruza al frente y abre lento",
+"Press de pecho en máquina":"Omóplatos apoyados, no bloquees los codos",
+"Press de hombro en máquina":"Costillas abajo, sube sin encoger el cuello",
+"Flexiones de brazos":"Cuerpo en tabla, codos a 45 grados",
+"Fondos en banco":"Hombros abajo, baja hasta 90 grados de codo",
+"Mariposa inversa (pec deck)":"Abre con los codos, aprieta entre los omóplatos",
+"Curl en polea baja":"Codos pegados al cuerpo, sin balanceo",
+"Curl predicador":"Apoya el tríceps, no extiendas del todo abajo",
+"Remo en T":"Pecho apoyado, lleva los codos hacia atrás",
+"Dominadas asistidas":"Hombros abajo antes de empezar a tirar",
+"Crunch en polea":"Enrolla la columna, no tires con los brazos",
+"Giro ruso":"Gira desde el tronco, pies y cadera firmes",
+"Elevación de rodillas en paralelas":"Sube sin balancearte, baja lento"
+};
+const tip=n=>TIP[n]||"Controla la bajada y evita el impulso";
+const figura=n=>`<span class="fig" aria-hidden="true"><svg viewBox="0 0 48 48"><g data-fit="${esc(n)}">${FIG[n]||FIG._}</g></svg></span>`;
+/* centra cada dibujo dentro de su caja según su propio alto y ancho reales */
+const FIT={};
+function centrarFiguras(){
+  document.querySelectorAll(".fig svg > g[data-fit]").forEach(g=>{
+    const k=g.dataset.fit;
+    if(FIT[k]){ g.setAttribute("transform",FIT[k]); return }
+    let b; try{ b=g.getBBox() }catch(err){ return }
+    if(!b||!b.width||!b.height) return;
+    const tr="translate("+(24-(b.x+b.width/2)).toFixed(2)+" "+(24-(b.y+b.height/2)).toFixed(2)+")";
+    FIT[k]=tr; g.setAttribute("transform",tr);
+  });
+}
+
+/* ---------- estado ---------- */
+let exportando=false;
+let vista="inicio", sesion=null, historial=[], unidad="kg", detalle=null, claveVista=null, busqueda="", reordenar=false, rutinasPropias=[], panelRut=false, filtroSector="", quitarArmado=null, menosArmado=null, sesArmada=null, modoEdicion=false, basesOcultas=[], baseArmada=null, rutArmada=null,
+  misEjercicios=[], nuevoEj=null, ejArmado=null, gruposRut=[], zonasSel=new Set();
+
+/* ---------- almacenamiento: ver js/almacen.js (solo en el teléfono, sin nube) ---------- */
+
+/* sesión en curso: se reescribe en cada cambio para que nada se pierda
+   si el navegador descarta la pestaña o cierras la app a mitad del entrenamiento */
+// solo escribe; nunca borra por sí sola, o al abrir la app sin sesión activa
+// se perdería justo la que quedó a medias
+const hayAvance=s=>!!s&&s.ejercicios.some(e=>e.sets.some(x=>
+  x.ok||e.c.some(c=>x[c]!=null&&String(x[c]).trim()!=="")));
+// una sesión empezada se guarda aunque todavía no tenga series anotadas:
+// salir a mirar el historial o crear un ejercicio no debe perderla
+const sesionViva=s=>!!s&&!s.editando&&!s.armando&&!!(s.ejercicios&&s.ejercicios.length);
+function guardarCurso(voluntaria){
+  if(sesionViva(sesion)) lsCurso({...sesion,salidaOk:!!voluntaria});
+}
+/* salir con Pausar o con la flecha es voluntario; cualquier otra interrupción
+   (la pestaña que el teléfono descarta) se cuenta al volver a abrir */
+function pausarSesion(){ guardarCurso(true) }
+function contarCorte(){
+  const c=lsCurso();
+  if(!c||!c.ejercicios||!c.ejercicios.length||c.salidaOk) return;
+  c.cortes=(c.cortes||0)+1; c.salidaOk=true;
+  lsCurso(c);
+  lsCortes(lsCortes()+1);
+}
+const cortesTotal=()=>lsCortes();
+function borrarCurso(){ lsCurso(null) }
+function leerCurso(){
+  try{
+    const s=lsCurso();
+    return s&&s.ejercicios&&s.ejercicios.length?s:null;
+  }catch(e){return null}
+}
+
+async function guardarRutina(nombre,lista){
+  const src=lista||(sesion?sesion.ejercicios:[]);     // una sesión en curso, o una ya guardada
+  const r={id:"r"+Date.now(),nombre:nombre,ts:Date.now(),
+    ejercicios:src.map(e=>({n:e.n,o:((e.sets&&e.sets.length)||3)+"×",c:e.c||TIPO.p}))};
+  rutinasPropias.unshift(r); rutinasPropias.forEach((x,i)=>{x.orden=i}); lsRut(rutinasPropias);
+  avisar("Rutina «"+nombre+"» guardada");
+}
+function abrirEditor(id){
+  const c=rutinasPropias.find(r=>r.id===id); if(!c) return;
+  reordenar=false; panelRut=false;
+  sesion={id:"e"+Date.now(),fecha:hoyISO(),ts:Date.now(),rutina:"c:"+id,nombre:c.nombre,
+    sub:"Editando rutina",editando:id,
+    ejercicios:c.ejercicios.map(e=>({...e,abierto:false,nota:"",
+      sets:Array.from({length:SERIES(e.o)},()=>({ok:false}))}))};
+  vista="sesion"; render();
+}
+async function copiarRutina(k){
+  const r=RUTINAS[k]; if(!r) return;
+  const nr={id:"r"+Date.now(),nombre:r.nombre+" (copia)",ts:Date.now(),
+    ejercicios:r.ejercicios.map(e=>({n:e.n,o:e.o,c:e.c}))};
+  rutinasPropias.unshift(nr); rutinasPropias.forEach((x,i)=>{x.orden=i}); lsRut(rutinasPropias);
+  abrirEditor(nr.id);
+}
+async function guardarCambios(){
+  const id=sesion.editando, i=rutinasPropias.findIndex(r=>r.id===id); if(i<0) return;
+  const el=document.getElementById("rutNom");
+  const nom=((el?el.value:sesion.nombre)||"").trim()||sesion.nombre||"Rutina";
+  const r={...rutinasPropias[i],nombre:nom,
+    ejercicios:sesion.ejercicios.map(e=>({n:e.n,o:e.sets.length+"×",c:e.c}))};
+  rutinasPropias[i]=r; lsRut(rutinasPropias);
+  if(!sesion.ejercicios.length){                 // rutina sin ejercicios: se guarda y sigues aquí
+    sesion.nombre=nom; sesion.guardada=true; render();
+    avisar("«"+nom+"» guardada. Agrega ejercicios cuando quieras"); return}
+  const abrir=sesion.esNueva||sesion.desdeSesion;
+  sesion=null;
+  if(abrir){ abrirSesion("c:"+id); avisar("«"+nom+"» lista para entrenar") }   // va directo a la rutina
+  else { vista="rutinas"; render(); avisar("Rutina actualizada") }
+}
+/* la sesión es una copia: si cambiaste ejercicios o series durante el entrenamiento,
+   la rutina guardada no se entera salvo que lo pidas */
+function rutinaDeSesion(){
+  if(!sesion||sesion.editando) return null;
+  const r=String(sesion.rutina||"");
+  return r.indexOf("c:")===0 ? rutinasPropias.find(x=>x.id===r.slice(2))||null : null;
+}
+function rutinaDifiere(){
+  const base=rutinaDeSesion(); if(!base) return false;
+  const firma=l=>l.map(e=>e.n+"|"+(e.sets?e.sets.length:SERIES(e.o))).join(",");
+  return firma(sesion.ejercicios)!==firma(base.ejercicios);
+}
+async function actualizarRutinaDesdeSesion(){
+  const base=rutinaDeSesion(); if(!base) return;
+  const i=rutinasPropias.findIndex(x=>x.id===base.id);
+  const r={...base,ejercicios:sesion.ejercicios.map(e=>({n:e.n,o:e.sets.length+"×",c:e.c}))};
+  rutinasPropias[i]=r; lsRut(rutinasPropias);
+  render(); avisar("«"+r.nombre+"» actualizada");
+}
+async function guardarOrdenRutinas(){
+  rutinasPropias.forEach((r,i)=>{ r.orden=i });
+  lsRut(rutinasPropias);
+}
+function rutinaNueva(){
+  // borrador: vive en memoria y solo se guarda al tocar "Guardar y abrir"
+  const nr={id:"r"+Date.now(),nombre:"Rutina nueva",ts:Date.now(),orden:-1,ejercicios:[]};
+  rutinasPropias.unshift(nr); rutinasPropias.forEach((r,i)=>{r.orden=i});
+  abrirEditor(nr.id); sesion.esNueva=true; busqueda=""; filtroSector=""; vista="biblioteca"; render();
+}
+function descartarBorrador(){
+  if(sesion&&sesion.esNueva&&!sesion.guardada){
+    rutinasPropias=rutinasPropias.filter(r=>r.id!==sesion.editando);
+    rutinasPropias.forEach((r,i)=>{r.orden=i});
+  }
+}
+async function borrarRutina(id){
+  rutinasPropias=rutinasPropias.filter(r=>r.id!==id); lsRut(rutinasPropias);
+}
+
+async function cargar(){
+  historial=lsLeer(); rutinasPropias=lsRut();
+  basesOcultas=lsBases(); misEjercicios=lsEjer();
+  const u=lsUnidad(); if(u==="kg"||u==="lb") unidad=u;
+}
+async function guardarSesion(s){
+  historial.unshift(s); lsGuardar(historial);          // sin tope: el historial nunca se recorta
+}
+async function borrarSesion(id){
+  historial=historial.filter(s=>s.id!==id); lsGuardar(historial);
+}
+async function guardarConfig(){
+  lsUnidad(unidad);
+  lsBases(basesOcultas); lsEjer(misEjercicios);
+}
+const guardarUnidad=guardarConfig;
+function ocultarBase(k){
+  if(!basesOcultas.includes(k)) basesOcultas=basesOcultas.concat(k);
+  guardarConfig();
+}
+function restaurarBases(){ basesOcultas=[]; guardarConfig(); }
+
+/* ---------- utilidades ---------- */
+const esc=t=>String(t??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const hoyISO=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+function fechaCorta(iso){const[a,m,d]=iso.split("-");return d+"/"+m}
+function fechaLarga(iso){const M=["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
+  const[a,m,d]=iso.split("-");return +d+" "+M[+m-1]}
+function ultimaVez(nombre,excluirId){
+  for(const s of historial){ if(s.id===excluirId) continue;
+    const e=(s.ejercicios||[]).find(x=>x.n===nombre&&(x.sets||[]).some(hechoSet));
+    if(e) return {fecha:s.fecha,sets:e.sets.filter(hechoSet)} }
+  return null;
+}
+const hechoSet=s=>s&&s.ok;
+const LB=0.45359237;
+const uniDe=s=>s&&s.u?s.u:unidad;
+function convertir(v,desde){const kg=desde==="lb"?v*LB:v; return unidad==="kg"?kg:kg/LB}
+function resumenSets(sets){
+  if(!sets||!sets.length) return "";
+  const conPeso=sets.filter(s=>s.peso!=null&&s.peso!=="");
+  const uns=[...new Set(conPeso.map(uniDe))];
+  let out="";
+  if(conPeso.length){
+    const vals=[...new Set(conPeso.map(s=>uns.length>1?s.peso+" "+uniDe(s):String(s.peso)))];
+    out=vals.join("/")+(uns.length===1?" "+uns[0]:"");
+  }
+  const reps=sets.map(s=>s.reps??s.seg??s.metros).filter(v=>v!=null&&v!=="");
+  if(reps.length) out+=(out?" · ":"")+reps.join(", ");
+  return out;
+}
+function avisar(t){const el=document.getElementById("toast");el.textContent=t;el.classList.add("on");
+  clearTimeout(avisar._t);avisar._t=setTimeout(()=>el.classList.remove("on"),2200)}
+
+/* ---------- vistas ---------- */
+function render(){
+  /* lo que estabas escribiendo sobrevive al redibujo: foco y cursor vuelven a su campo */
+  let focoId="", selA=null, selB=null;
+  try{const a=document.activeElement;
+    if(a&&a.id&&(a.tagName==="INPUT"||a.tagName==="TEXTAREA")){focoId=a.id; selA=a.selectionStart; selB=a.selectionEnd}
+  }catch(err){}
+  const app=document.getElementById("app"), barra=document.getElementById("barra"),
+        bin=document.getElementById("barra-in"), tit=document.getElementById("htit"),
+        sub=document.getElementById("hsub"), atras=document.getElementById("atras"),
+        bOrden=document.getElementById("ordenar");
+  atras.hidden = vista==="inicio";
+  bOrden.hidden = !(vista==="sesion"&&sesion&&sesion.ejercicios.length>1);
+  bOrden.classList.toggle("on",!!reordenar);
+  const bRut=document.getElementById("verRutinas");
+  /* «Modificar» actúa sobre la pantalla en la que estás, no siempre sobre las rutinas */
+  bRut.hidden = !(vista==="inicio"||vista==="sesion"||vista==="historial"||vista==="rutinas"
+    ||(vista==="biblioteca"&&!sesion&&misEjercicios.length));
+  bRut.classList.toggle("on",(vista==="sesion"&&!!(sesion&&sesion.editando))
+    ||((vista==="historial"||vista==="rutinas"||vista==="biblioteca")&&modoEdicion));
+  bRut.setAttribute("aria-label",
+    vista==="historial"?(modoEdicion?"Listo: dejar de modificar las sesiones":"Modificar las sesiones guardadas")
+    :vista==="rutinas"?(modoEdicion?"Listo: dejar de modificar las rutinas":"Modificar o eliminar rutinas")
+    :vista==="biblioteca"?(modoEdicion?"Listo: dejar de modificar la biblioteca":"Eliminar ejercicios tuyos")
+    :vista==="sesion"?"Modificar esta rutina":"Rutinas: crear, modificar y eliminar");
+  if(vista!=="sesion"){ quitarArmado=null; menosArmado=null }
+  if(vista!=="historial") sesArmada=null;
+  if(vista!=="historial"&&vista!=="rutinas"&&vista!=="biblioteca"){ modoEdicion=false; baseArmada=null; rutArmada=null; ejArmado=null }
+  if(vista!=="biblioteca"&&nuevoEj) nuevoEj=null;
+  barra.hidden = true; bin.innerHTML="";
+
+  const y=window.scrollY;
+  if(vista==="inicio"){ tit.textContent="Pesas Enduro"; sub.textContent="Registro de gimnasio"; vInicio(app) }
+  else if(vista==="sesion"){ tit.textContent=sesion.nombre;
+    sub.textContent=reordenar?"Cambiando el orden":(sesion.sub||fechaLarga(sesion.fecha)); vSesion(app,bin); barra.hidden=false }
+  else if(vista==="historial"){ tit.textContent="Historial";
+    sub.textContent=modoEdicion?"Modificando: puedes borrar":historial.length+" sesiones"; vHistorial(app) }
+  else if(vista==="progreso"){ tit.textContent="Progresión"; sub.textContent="Peso máximo por sesión"; vProgreso(app) }
+  else if(vista==="detalle"){ tit.textContent=fechaLarga(detalle.fecha); sub.textContent=detalle.nombre; vDetalle(app) }
+  else if(vista==="biblioteca"){ tit.textContent="Biblioteca";
+    sub.textContent=sesion?"Agregar a "+sesion.nombre:cuentaBiblioteca()+" ejercicios";
+    vBiblioteca(app,bin); barra.hidden=false }
+  else if(vista==="rutinas"){ tit.textContent="Mis rutinas";
+    sub.textContent=modoEdicion?"Modificando: puedes borrar":rutinasPropias.length+" guardadas"; vRutinas(app) }
+  else if(vista==="zonas"){ tit.textContent="Crear rutina";
+    sub.textContent=zonasSel.size?[...zonasSel].join(", "):"Elige qué vas a trabajar"; vZonas(app,bin); barra.hidden=false }
+  const clave=vista+(sesion?sesion.id:"")+(detalle?detalle.id:"");
+  if(clave!==claveVista){ claveVista=clave; window.scrollTo(0,0) } else window.scrollTo(0,y);
+  centrarFiguras();
+  if(focoId){const n=document.getElementById(focoId);
+    if(n&&n!==document.activeElement&&typeof n.focus==="function"){
+      try{ n.focus({preventScroll:true}) }catch(err){ try{n.focus()}catch(e2){} }
+      try{ if(selA!=null&&n.setSelectionRange) n.setSelectionRange(selA,selB) }catch(err){}
+    }}
+  guardarCurso();
+  if(typeof marcarHistorial==="function") marcarHistorial();
+}
+
+const nombreSugerido=()=>!sesion?"Mi rutina"
+  :sesion.rutina.indexOf("c:")===0?sesion.nombre
+  :sesion.rutina==="libre"?"Mi rutina":sesion.nombre+" (copia)";
+
+function vRutinas(app){
+  app.innerHTML=(rutinasPropias.length
+    ?(gruposRut=porZona(rutinasPropias)).map((g,gi)=>
+      `<div class="sec-lbl">${esc(g.zona)} · arrastra desde ≡ para ordenarlas</div><div id="ror${gi}">`+g.items.map(r=>`
+      <div class="reord" style="height:auto;padding:10px 13px 10px 4px;align-items:center;flex-wrap:wrap">
+        <span class="grip" role="button" tabindex="0" aria-label="Mover ${esc(r.nombre)}"><i></i><i></i><i></i></span>
+        <span class="nm" style="flex:1 1 ${modoEdicion?"36%":"55%"}">${esc(r.nombre)}
+          <em>${r.ejercicios.length} ejercicios${r.ejercicios.length?" · "+esc(r.ejercicios.map(e=>e.n).slice(0,2).join(", "))+(r.ejercicios.length>2?"…":""):""}</em></span>
+        <button class="mvx acc" data-editarRut="${esc(r.id)}">Modificar</button>
+        ${modoEdicion?`<button class="mvx${rutArmada===r.id?" peligro":""}" data-borrarRut="${esc(r.id)}"
+          >${rutArmada===r.id?"¿Seguro?":"Borrar"}</button>`:""}
+      </div>`).join("")+`</div>`).join("")
+    :`<div class="vacio" style="margin-top:14px"><strong>Sin rutinas propias</strong>
+       Crea una desde Inicio con «+ Crear rutina», o copia una base de abajo para modificarla.</div>`)
+    +`<div class="sec-lbl">Rutinas base${basesVisibles().length?" · copiar para tener tu versión":""}</div>`
+    +basesVisibles().map(k=>`
+      <div class="reord" style="height:auto;padding:12px 13px;align-items:center;flex-wrap:wrap">
+        <span class="nm" style="flex:1 1 55%">${esc(RUTINAS[k].nombre)}<em>${RUTINAS[k].ejercicios.length} ejercicios · ${esc(RUTINAS[k].sub)}</em></span>
+        <button class="mvx acc" data-copiarRut="${k}">Copiar</button>
+        ${modoEdicion?`<button class="mvx${baseArmada===k?" peligro":""}" data-ocultarbase="${k}"
+          >${baseArmada===k?"¿Seguro?":"Borrar"}</button>`:""}
+      </div>`).join("")
+    +(basesVisibles().length?"":`<div class="vacio" style="margin-top:4px">Sacaste todas las rutinas base de la lista.</div>`)
+    +(basesOcultas.length?`<p class="aviso"><button id="restaurarBases"
+        style="background:none;border:1px solid var(--line);border-radius:7px;padding:8px 16px;color:var(--muted)"
+        >Restaurar ${basesOcultas.length} rutina${basesOcultas.length===1?"":"s"} base</button></p>`
+      :`<p class="aviso">Copiar crea una versión tuya que sí puedes cambiar. La base en sí nunca se modifica.</p>`)
+    +`<div class="sec-lbl">Sesiones guardadas</div>
+      <div class="reord" style="height:auto;padding:12px 13px;align-items:center">
+        <span class="nm">Historial<em>${historial.length} sesión${historial.length===1?"":"es"} registrada${historial.length===1?"":"s"}</em></span>
+        <button class="mvx acc" id="irSesiones">Ver y borrar</button>
+      </div>`;
+  gruposRut.forEach((g,gi)=>montarArrastre("ror"+gi,g.items,aplicarOrdenZonas));
+}
+function aplicarOrdenZonas(){
+  rutinasPropias=gruposRut.flatMap(g=>g.items);     // el orden visible pasa a ser el guardado
+  guardarOrdenRutinas();
+}
+
+function vInicio(app){
+  const u=historial[0];
+  const c=leerCurso();
+  const hechasC=c?c.ejercicios.reduce((a,e)=>a+(e.sets||[]).filter(hechoSet).length,0):0;
+  app.innerHTML=`
+    ${c?`<div class="sec-lbl">Sesión sin terminar</div>
+      <div class="pick"><button class="pick-card" id="retomar">
+        <h2 style="font-size:21px">Continuar ${esc(c.nombre)}</h2>
+        <p>${hechasC} serie${hechasC===1?"":"s"} marcada${hechasC===1?"":"s"} · ${c.fecha===hoyISO()?"hoy":fechaLarga(c.fecha)}${
+          c.cortes?" · se cerró sola "+c.cortes+(c.cortes===1?" vez":" veces"):""}</p></button></div>
+      <p class="aviso" style="margin:7px 0 0"><button id="descartarCurso"
+        style="background:none;border:1px solid var(--line);border-radius:6px;padding:4px 11px;color:var(--muted)">Descartar</button></p>`:""}
+    <div class="pick" style="margin-top:14px">
+      <button class="pick-card" id="crearRutina" style="padding:15px"><h2 style="font-size:20px">+ Crear rutina</h2>
+        <p>Elige por zona del cuerpo. Después la guardas o entrenas directo</p></button>
+    </div>
+    ${porZona(todasLasRutinas()).map(g=>`<div class="sec-lbl">${esc(g.zona)}</div>
+      <div class="pick">${g.items.map(r=>`<button class="pick-card${r.base?" alt":""}" data-ir="${esc(r.clave)}">
+        <h2 style="font-size:${r.base?19:21}px">${esc(r.nombre)}</h2>
+        <p>${r.ejercicios.length} ejercicios${r.base?" · "+esc(r.sub):""}</p></button>`).join("")}</div>`).join("")}
+    <div class="sec-lbl">Registro</div>
+    ${historial.length?`
+      <div class="pick" style="grid-template-columns:1fr 1fr">
+        <button class="pick-card alt" data-ir="historial" style="padding:13px 14px"><h2 style="font-size:18px">Historial</h2><p>${historial.length} sesiones · última ${fechaCorta(u.fecha)}</p></button>
+        <button class="pick-card alt" data-ir="progreso" style="padding:13px 14px"><h2 style="font-size:18px">Progresión</h2><p>Peso por ejercicio</p></button>
+      </div>
+      `
+    :`<div class="vacio"><strong>Sin sesiones todavía</strong>
+        Elige una rutina arriba y marca cada serie con ✓.<br>Desde la segunda vez vas a ver aquí qué peso usaste la anterior.</div>`}
+    <div class="pick" style="grid-template-columns:1fr;margin-top:8px">
+      <button class="pick-card alt" data-ir="biblioteca" style="padding:13px 14px">
+        <h2 style="font-size:18px">Biblioteca</h2>
+        <p>${cuentaBiblioteca()} ejercicios por sector, con su tip y tu último peso</p></button>
+    </div>
+    <p class="aviso">Unidad por defecto: <button id="uni" style="background:none;border:1px solid var(--line);border-radius:6px;padding:3px 10px;font-weight:600">${unidad}</button><br>
+    Cada serie se puede cambiar por separado. Esta es la unidad de las series nuevas y la que usa la progresión.</p>
+    ${cortesTotal()?`<p class="aviso" style="margin-top:10px">La app se cerró sola <b style="color:var(--accent)">${cortesTotal()}</b> ${
+      cortesTotal()===1?"vez":"veces"} a mitad de una sesión.
+      <button id="resetCortes" style="background:none;border:1px solid var(--line);border-radius:6px;padding:3px 10px;color:var(--muted);margin-left:6px">Reiniciar</button></p>`:""}`;
+}
+
+function vSesion(app,bin){
+  if(reordenar){
+    app.innerHTML=`<p class="aviso" style="margin:14px 0 12px">Arrastra desde ≡ para cambiar el orden.</p>
+      <div id="ro">`+sesion.ejercicios.map((e,i)=>{
+      const h=(e.sets||[]).filter(hechoSet).length;
+      return `<div class="reord" data-ri="${i}">
+        <span class="grip" role="button" tabindex="0" aria-label="Arrastrar ${esc(e.n)}"><i></i><i></i><i></i></span>
+        <span class="nm">${esc(e.n)}<em>${e.sets.length} series${h?" · "+h+" hecha"+(h>1?"s":""):""}</em></span>
+      </div>`}).join("")+`</div>`;
+    bin.innerHTML=`<button class="btn" id="finOrden">Listo</button>`;
+    montarArrastre("ro",sesion.ejercicios);
+    return;
+  }
+  const edit=!!sesion.editando;
+  app.innerHTML=(edit
+      ?`<div style="height:14px"></div>
+         <input id="rutNom" data-nom="1" value="${esc(sesion.nombre)}" autocomplete="off" enterkeyhint="done" aria-label="Nombre de la rutina"
+         style="width:100%;background:var(--surf2);border:1px solid var(--line);border-radius:9px;color:var(--fg);
+         padding:12px 13px;font-family:var(--f-disp);font-size:22px">
+         <p style="font-size:11.5px;color:var(--muted);margin:6px 0 12px">Al terminar de escribir el nombre, la tecla de confirmar del teclado guarda la rutina.</p>`
+      :"<div style='height:14px'></div>")
+    +(edit&&!sesion.ejercicios.length
+      ?`<div class="vacio"><strong>Sin ejercicios todavía</strong>Puedes guardarla solo con el nombre y agregarlos después, o agregarlos ahora con el botón de abajo.</div>`:"")
+    +sesion.ejercicios.map((e,i)=>tarjetaEj(e,i)).join("")
+    +`<button class="pick-card alt" id="addEj" style="margin-top:4px;padding:13px 14px;text-align:center"><h2 style="font-size:17px">+ Agregar ejercicio</h2></button>`
+    +(!edit&&sesion.rutina==="libre"
+      ?`<button class="pick-card alt" id="guardarRut" style="margin-top:7px;padding:13px 14px;text-align:center"><h2 style="font-size:17px">Guardar como rutina</h2></button>`
+      :"")
+    +(!edit&&rutinaDifiere()
+      ?`<button class="pick-card" id="actualizarRut" style="margin-top:7px;padding:13px 14px;text-align:center">
+         <h2 style="font-size:17px">Actualizar «${esc(rutinaDeSesion().nombre)}»</h2>
+         <p>Deja esta lista de ejercicios como la rutina para la próxima vez</p></button>`
+      :"")
+    +(panelRut?`<div class="prog" style="margin-top:8px">
+      <h3 style="font-size:17px">Nombre de la rutina</h3>
+      <div style="display:flex;gap:7px;margin-top:9px">
+        <input id="rutN" value="${esc(nombreSugerido())}" autocomplete="off"
+          style="flex:1;min-width:0;background:var(--surf2);border:1px solid var(--line);border-radius:7px;color:var(--fg);padding:11px;font-family:var(--f-body);font-size:15px">
+        <button class="btn" id="rutOk" style="flex:0 0 auto;padding:11px 16px;font-size:17px">Guardar</button></div>
+      <p style="font-size:12px;color:var(--muted);margin:9px 0 0;line-height:1.45">Guarda los ${sesion.ejercicios.length} ejercicios en el orden actual con su número de series. No guarda pesos ni repeticiones.</p>
+     </div>`:"");
+  if(edit){ bin.innerHTML=`<button class="btn ghost" id="cancelar">Cancelar</button>
+    <button class="btn" id="guardarCambios">${
+      !sesion.ejercicios.length?"Guardar nombre"
+      :sesion.esNueva||sesion.desdeSesion?"Guardar y abrir":"Guardar cambios"}</button>`; return }
+  const hechas=sesion.ejercicios.reduce((a,e)=>a+(e.sets||[]).filter(hechoSet).length,0);
+  bin.innerHTML=`<button class="btn ghost" id="cancelar">Pausar</button>
+    <button class="btn" id="terminar" ${hechas?"":"disabled"}>Terminar${hechas?" · "+hechas+" series":""}</button>`;
+}
+
+/* arrastre de tarjetas: filas de alto fijo, el resto se corre para dejar el hueco */
+function montarArrastre(contId,arr,alSoltar){
+  const cont=document.getElementById(contId); if(!cont) return;
+  const filas=[...cont.querySelectorAll(".reord")];
+  if(!filas.length) return;
+  const reubicar=(de,a)=>{const[m]=arr.splice(de,1);arr.splice(a,0,m); if(alSoltar) alSoltar()};
+  // el alto de fila se mide al empezar a arrastrar, no al montar: así no depende
+  // de que el navegador ya haya calculado el layout
+  const paso=()=>{
+    if(filas.length<2) return 61;
+    const d=Math.round(filas[1].getBoundingClientRect().top-filas[0].getBoundingClientRect().top);
+    return d>0?d:61;
+  };
+  let PASO=61;
+  filas.forEach((f,i)=>{
+    const grip=f.querySelector(".grip"); if(!grip) return;
+    let activo=false, y0=0, destino=i;
+    const mover=dy=>{
+      f.style.transform="translateY("+dy+"px)";
+      const n=Math.max(0,Math.min(filas.length-1,i+Math.round(dy/PASO)));
+      if(n===destino) return;
+      destino=n;
+      filas.forEach((g,k)=>{
+        if(g===f) return;
+        let off=0;
+        if(i<destino&&k>i&&k<=destino) off=-PASO;
+        else if(i>destino&&k>=destino&&k<i) off=PASO;
+        g.style.transform=off?"translateY("+off+"px)":"";
+      });
+    };
+    grip.addEventListener("pointerdown",ev=>{
+      if(ev.button>0) return;
+      activo=true; destino=i; y0=ev.clientY; PASO=paso();
+      f.classList.add("drag");
+      try{grip.setPointerCapture(ev.pointerId)}catch(err){}
+      ev.preventDefault();
+    });
+    grip.addEventListener("pointermove",ev=>{ if(activo) mover(ev.clientY-y0) });
+    const soltar=()=>{
+      if(!activo) return;
+      activo=false; f.classList.remove("drag");
+      filas.forEach(g=>{g.style.transform=""});
+      if(destino!==i){ reubicar(i,destino); avisar("Movido a la posición "+(destino+1)) }
+      render();
+    };
+    grip.addEventListener("pointerup",soltar);
+    grip.addEventListener("pointercancel",soltar);
+    grip.addEventListener("keydown",ev=>{
+      const d=ev.key==="ArrowUp"?-1:ev.key==="ArrowDown"?1:0; if(!d) return;
+      const k=i+d; if(k<0||k>=filas.length) return;
+      ev.preventDefault();
+      reubicar(i,k); render();
+      const g=document.querySelectorAll("#"+contId+" .reord")[k]; if(g) g.querySelector(".grip").focus();
+    });
+  });
+}
+
+function tarjetaEj(e,i){
+  if(sesion.editando) return `<div class="ej" data-ej="${i}">
+    <div class="ej-cab">${figura(e.n)}
+      <span class="ej-txt"><strong>${esc(e.n)}</strong>
+        <span class="ej-meta">${esc(sectorDe(e.n)||"Ejercicio propio")} · ${esc(tip(e.n))}</span></span>
+    </div>
+    <div class="ej-cuerpo"><div class="serie-btns" style="padding-top:0;padding-bottom:11px">
+      <button data-menos="${i}" ${e.sets.length<=1?"disabled":""}>− Serie</button>
+      <span style="flex:1;text-align:center;font-family:var(--f-disp);font-size:17px;align-self:center">${e.sets.length} series</span>
+      <button data-mas="${i}" ${e.sets.length>=10?"disabled":""}>+ Serie</button>
+      <button data-quita="${i}" style="flex:0 0 auto;padding:9px 13px">Quitar</button>
+    </div></div></div>`;
+  const hechas=(e.sets||[]).filter(hechoSet).length, total=e.sets.length, listo=hechas>0&&hechas>=total;
+  const prev=ultimaVez(e.n,sesion.id);
+  return `<div class="ej ${listo?"listo":""}" data-ej="${i}">
+    <div class="ej-cab" data-abrir="${i}">
+      <button class="ej-tap" data-abrir="${i}">
+        <span class="ej-n num">${listo?"✓":i+1}</span>
+        <span class="ej-txt"><strong>${esc(e.n)}</strong>
+          <span class="ej-meta">${esc(tip(e.n))}</span>
+          ${prev?`<span class="ej-ult">Última vez <b>${esc(resumenSets(prev.sets))}</b> · ${fechaCorta(prev.fecha)}</span>`:""}</span>
+      </button>
+      ${e.c.includes("peso")?`<button class="uni-ej" data-uniej="${i}"
+        aria-label="Unidad de ${esc(e.n)}: ${uniDe(e.sets[0])}. Tocar para cambiar">${uniDe(e.sets[0])}</button>`:""}
+      ${figura(e.n)}
+    </div>
+    ${e.abierto?`<div class="ej-cuerpo">
+      <div class="prev-cab"><i></i><b style="width:${e.c.length*36+(e.c.length-1)*3}px">Antes</b><i style="width:26px"></i><span>Esta vez</span></div>
+      ${e.sets.map((s,j)=>filaSerie(e,s,i,j)).join("")}
+      <div class="serie-btns">
+        <button data-menos="${i}" class="${menosArmado===i?"peligro":""}" ${e.sets.length<=1?"disabled":""}>${
+          menosArmado===i?"¿Borrar la serie "+e.sets.length+"?":"− Serie"}</button>
+        <button data-mas="${i}" ${e.sets.length>=10?"disabled":""}>+ Serie</button>
+        <button data-quitaSes="${i}" class="${quitarArmado===i?"peligro":""}" style="flex:0 0 auto;padding:9px 13px">${
+          quitarArmado===i?"¿Seguro?":"Quitar"}</button>
+      </div>
+      <textarea class="nota-ej" rows="1" data-nota="${i}" placeholder="Nota (opcional)">${esc(e.nota||"")}</textarea>
+    </div>`:""}
+  </div>`;
+}
+
+function filaSerie(e,s,i,j){
+  const p=prevSet(e.n,j), etiq=etiqueta;
+  const bloq=!s.ok&&j>0&&!e.sets[j-1].ok;              // la serie anterior sigue abierta
+  return `<div class="serie ${s.ok?"hecha":""}${bloq?" bloq":""}" data-s="${i}-${j}">
+    <span class="serie-n num">${j+1}</span>
+    <div class="antes">${e.c.map(c=>{
+      const v=p?p[c]:null, hay=v!=null&&v!=="";
+      return `<button class="prev num" data-usar="${i}|${j}|${c}" ${hay&&!bloq?"":"disabled"}
+        aria-label="${bloq?"Cierra primero la serie "+j:hay?"Usar "+esc(v)+" "+etiq(c)+" de la vez anterior":"Sin registro anterior de "+etiq(c)}"
+        >${hay?esc(v):"–"}</button>`}).join("")}</div>
+    ${j>0?(()=>{const a=e.sets[j-1], lleno=e.c.some(c=>a[c]!=null&&String(a[c]).trim()!=="");
+      return `<button class="cop" data-copia="${i}|${j}" ${lleno&&!bloq&&!s.ok?"":"disabled"}
+        aria-label="Repetir la serie ${j} de esta sesión">↑</button>`})()
+      :`<span class="cop-hueco" aria-hidden="true"></span>`}
+    <div class="ahora">${e.c.map(c=>`<div class="campo">
+      <input type="number" inputmode="decimal" step="any" min="0" id="c-${i}-${j}-${c}" ${bloq?"disabled":""}
+        data-in="${i}|${j}|${c}" value="${s[c]??""}" placeholder="–" aria-label="${c==="peso"?"peso":etiq(c)}">
+      <span>${c==="peso"?uniDe(s):etiq(c)}</span></div>`).join("")}</div>
+    <button class="tick${!s.ok&&j>0&&!e.sets[j-1].ok?" bloq":""}" data-ok="${i}|${j}"
+      aria-label="Marcar serie ${j+1}">✓</button>
+  </div>`;
+}
+
+function botonExportar(){
+  const n=historial.length;
+  return `<button class="exportar" id="exportar" ${exportando?"disabled":""}>
+    <span class="ico" aria-hidden="true">⤓</span>
+    <span style="flex:1;min-width:0"><b>${exportando?"Preparando…":"Exportar"}</b>
+      <em>Respaldo JSON: ${n} sesi${n===1?"ón":"ones"}, ${rutinasPropias.length} rutina${rutinasPropias.length===1?"":"s"} y ${misEjercicios.length} ejercicio${misEjercicios.length===1?"":"s"} tuyos</em></span>
+  </button>`;
+}
+function vHistorial(app){
+  if(!historial.length){app.innerHTML=botonExportar()+`<div style="height:10px"></div><div class="vacio"><strong>Nada registrado</strong>Las sesiones que termines aparecen aquí.</div>`;return}
+  app.innerHTML=botonExportar()+`<div class="sec-lbl">Sesiones${modoEdicion?" · toca Borrar para eliminar":""}</div>`+historial.map(s=>{
+    const n=(s.ejercicios||[]).reduce((a,e)=>a+(e.sets||[]).filter(hechoSet).length,0);
+    const top=(s.ejercicios||[]).filter(e=>(e.sets||[]).some(hechoSet)).map(e=>e.n).slice(0,3).join(" · ");
+    const arm=sesArmada===s.id;
+    return `<div class="hist-fila">
+      <button class="hist" data-ver="${esc(s.id)}">
+        <div class="hist-f num">${fechaCorta(s.fecha)}</div>
+        <div class="hist-d"><strong>${esc(s.nombre)}</strong><em>${n} serie${n===1?"":"s"}${top?" · "+esc(top):""}</em></div></button>
+      ${modoEdicion?`<button class="hist-x${arm?" peligro":""}" data-borrarses="${esc(s.id)}"
+        aria-label="Borrar la sesión ${esc(s.nombre)} del ${fechaCorta(s.fecha)}">${arm?"¿Seguro?":"Borrar"}</button>`:""}
+    </div>`;
+  }).join("");
+}
+
+function vDetalle(app){
+  const s=detalle;
+  const hechos=(s.ejercicios||[]).filter(e=>(e.sets||[]).some(hechoSet));
+  app.innerHTML=`<div class="sec-lbl">${esc(s.nombre)}</div>
+    <table><thead><tr><th>Ejercicio</th><th style="text-align:right">Series</th></tr></thead><tbody>
+    ${(s.ejercicios||[]).filter(e=>(e.sets||[]).some(hechoSet)).map(e=>
+      `<tr><td>${esc(e.n)}${e.nota?`<br><span style="color:var(--muted);font-size:11.5px">${esc(e.nota)}</span>`:""}</td>
+      <td class="r num">${esc(resumenSets(e.sets.filter(hechoSet)))}</td></tr>`).join("")}
+    </tbody></table>
+    ${panelRut?`<div class="prog" style="margin-top:12px">
+      <h3 style="font-size:17px">Guardar como rutina</h3>
+      <div style="display:flex;gap:7px;margin-top:9px">
+        <input id="rutN" value="${esc(s.nombre)}" autocomplete="off" enterkeyhint="done"
+          style="flex:1;min-width:0;background:var(--surf2);border:1px solid var(--line);border-radius:7px;color:var(--fg);padding:11px;font-family:var(--f-body);font-size:15px">
+        <button class="btn" id="rutOk" style="flex:0 0 auto;padding:11px 16px;font-size:17px">Guardar</button></div>
+      <p style="font-size:12px;color:var(--muted);margin:9px 0 0;line-height:1.45">Quedará en tus rutinas con ${hechos.length} ejercicio${hechos.length===1?"":"s"} y las series que marcaste.</p>
+     </div>`:""}
+    <p class="aviso" style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+      ${hechos.length?`<button id="guardarRut" style="background:none;border:1px solid var(--${panelRut?"accent":"line"});border-radius:7px;padding:8px 16px;color:var(--${panelRut?"accent":"fg"})">${panelRut?"Cancelar":"Guardar como rutina"}</button>`:""}
+      <button id="borrar" style="background:none;border:1px solid var(--line);border-radius:7px;padding:8px 16px;color:var(--muted)">Borrar esta sesión</button></p>`;
+}
+
+function vProgreso(app){
+  const mapa=new Map();
+  [...historial].reverse().forEach(s=>(s.ejercicios||[]).forEach(e=>{
+    const hs=(e.sets||[]).filter(hechoSet)
+      .map(x=>convertir(+x.peso,uniDe(x))).filter(v=>!isNaN(v)&&v>0);
+    if(!hs.length) return;
+    if(!mapa.has(e.n)) mapa.set(e.n,[]);
+    mapa.get(e.n).push({f:s.fecha,v:+Math.max(...hs).toFixed(1)});
+  }));
+  const items=[...mapa.entries()].filter(([,v])=>v.length>=1).sort((a,b)=>b[1].length-a[1].length);
+  if(!items.length){app.innerHTML=`<div style="height:18px"></div><div class="vacio"><strong>Aún no hay progresión</strong>
+    Necesitas al menos una sesión con pesos anotados. Con dos ya se dibuja la curva.</div>`;return}
+  app.innerHTML=`<div class="sec-lbl">Peso máximo por sesión · todo convertido a ${unidad}</div>`+items.map(([n,pts])=>{
+    const vals=pts.map(p=>p.v), ini=vals[0], fin=vals[vals.length-1], dif=fin-ini;
+    const sg=dif>0?"up":"flat", txt=dif>0?"+"+(+dif.toFixed(1))+" "+unidad:(pts.length<2?"sin referencia":"igual");
+    return `<div class="prog">
+      <h3><span>${esc(n)}</span><span class="delta ${sg} num">${fin} ${unidad}</span></h3>
+      <h3 style="font-size:11.5px;font-family:var(--f-body);font-weight:400;color:var(--muted);margin-top:3px">
+        <small>${pts.length} sesión${pts.length>1?"es":""} · desde ${fechaCorta(pts[0].f)}</small><small class="${sg}">${txt}</small></h3>
+      ${pts.length>1?linea(vals):""}</div>`;
+  }).join("");
+}
+
+function linea(vals){
+  const W=300,H=54,P=6, mn=Math.min(...vals), mx=Math.max(...vals), rg=(mx-mn)||1;
+  const pt=i=>[P+(W-2*P)*(vals.length>1?i/(vals.length-1):.5), H-P-(H-2*P)*((vals[i]-mn)/rg)];
+  const d=vals.map((v,i)=>{const[x,y]=pt(i);return (i?"L":"M")+x.toFixed(1)+" "+y.toFixed(1)}).join(" ");
+  const[lx,ly]=pt(vals.length-1);
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Progresión: de ${mn} a ${mx}">
+    <path d="${d} L ${lx} ${H-P} L ${P} ${H-P} Z" fill="var(--accent-soft)" stroke="none"></path>
+    <path d="${d}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></path>
+    <circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="3.5" fill="var(--accent)"></circle></svg>`;
+}
+
+/* ---------- acciones ---------- */
+function abrirSesion(k){
+  const r=k.indexOf("c:")===0
+    ? (()=>{const c=rutinasPropias.find(x=>x.id===k.slice(2));
+        return c?{nombre:c.nombre,sub:c.ejercicios.length+" ejercicios",ejercicios:c.ejercicios}:null})()
+    : RUTINAS[k];
+  if(!r) return;
+  // una rutina sin ejercicios no se puede entrenar: se abre para seguir armándola
+  if(!r.ejercicios.length&&k.indexOf("c:")===0){
+    abrirEditor(k.slice(2)); avisar("Agrega ejercicios para poder entrenarla"); return}
+  reordenar=false; panelRut=false;
+  if(k!=="libre") borrarCurso();          // armar una rutina no toca el entrenamiento en curso
+  sesion={id:"s"+Date.now(),fecha:hoyISO(),ts:Date.now(),rutina:k,nombre:r.nombre,sub:r.sub,
+    ejercicios:r.ejercicios.map((e,i)=>({...e,abierto:i===0,nota:"",
+      sets:Array.from({length:SERIES(e.o)},()=>semilla(e))}))};
+  // armando en el mapa: todavía no reemplaza la sesión que pudiera estar a medias
+  if(k==="libre"){ sesion.armando=true; busqueda=""; zonasSel=new Set(); vista="zonas"; render(); return }
+  vista="sesion"; render();
+}
+function prevSet(nombre,j){
+  const prev=ultimaVez(nombre,sesion&&sesion.id);
+  if(!prev||j>=prev.sets.length) return null;   // sin serie equivalente: queda vacía
+  return prev.sets[j];
+}
+function semilla(e){
+  const s={ok:false};
+  if(e&&e.c.includes("peso")){
+    const enCurso=e.sets&&e.sets.find(x=>x.u);     // sigue la unidad que ya usa el ejercicio
+    if(enCurso) s.u=enCurso.u;
+    else{
+      const prev=ultimaVez(e.n,sesion&&sesion.id);
+      const con=prev&&prev.sets.find(x=>x.u);
+      s.u=con?con.u:unidad;
+    }
+  }
+  return s;
+}
+function buscarCampos(n){
+  const p=misEjercicios.find(e=>e.n===n); if(p) return TIPO[p.t]||P;
+  for(const[,ls]of BIBLIOTECA){const h=ls.find(([x])=>x===n); if(h) return TIPO[h[1]]||P}
+  for(const s of historial){const e=(s.ejercicios||[]).find(x=>x.n===n); if(e&&e.c) return e.c}
+  return P;
+}
+function agregarEjercicio(nombre,campos){
+  const clave=normal(nombre);
+  if(sesion.ejercicios.some(x=>normal(x.n)===clave)){   // uno solo por rutina
+    avisar(nombre+" ya está en la rutina"); return false}
+  const e={n:nombre,c:campos||P,abierto:true,nota:"",sets:[]};
+  e.sets=[semilla(e),semilla(e),semilla(e)];
+  sesion.ejercicios.push(e);
+  avisar(nombre+" agregado");
+  return true;
+}
+/* ---------- mapa corporal ---------- */
+/* dibujo esquemático propio: silueta en gris y encima las zonas tocables */
+const sil=`<g fill="var(--sil)" stroke="none">
+  <circle cx="100" cy="33" r="21"></circle>
+  <rect x="90" y="48" width="20" height="18" rx="6"></rect>
+  <rect x="66" y="60" width="68" height="134" rx="18"></rect>
+  <rect x="74" y="184" width="52" height="42" rx="13"></rect>
+  <rect x="44" y="72" width="22" height="84" rx="11"></rect>
+  <rect x="134" y="72" width="22" height="84" rx="11"></rect>
+  <rect x="38" y="150" width="20" height="66" rx="10"></rect>
+  <rect x="142" y="150" width="20" height="66" rx="10"></rect>
+  <rect x="75" y="216" width="24" height="98" rx="12"></rect>
+  <rect x="101" y="216" width="24" height="98" rx="12"></rect>
+  <rect x="78" y="310" width="20" height="86" rx="10"></rect>
+  <rect x="102" y="310" width="20" height="86" rx="10"></rect>
+</g>`;
+const esp=(z,formas)=>`<g class="zn" data-zona="${z}" role="button" tabindex="0"
+  aria-label="${z}" aria-pressed="${zonasSel.has(z)?"true":"false"}">${formas}</g>`;
+const par=f=>f+`<g transform="translate(200,0) scale(-1,1)">${f}</g>`;
+function cuerpoFrente(){
+  return `<svg viewBox="0 0 200 406" class="mapa" aria-label="Vista de frente">${sil}
+    ${esp("Cuello",`<rect x="90" y="49" width="20" height="16" rx="5"></rect>`)}
+    ${esp("Hombro",par(`<ellipse cx="72" cy="80" rx="14" ry="12"></ellipse>`))}
+    ${esp("Pecho",par(`<path d="M72 74 h21 a4 4 0 0 1 4 4 v28 a4 4 0 0 1-4 4 h-17 a8 8 0 0 1-8-8 v-24 a4 4 0 0 1 4-4z"></path>`))}
+    ${esp("Core",`<rect x="84" y="116" width="32" height="64" rx="9"></rect>`)}
+    ${esp("Bíceps",par(`<ellipse cx="55" cy="108" rx="9" ry="22"></ellipse>`))}
+    ${esp("Agarre",par(`<ellipse cx="48" cy="180" rx="8" ry="24"></ellipse>`))}
+    ${esp("Cuádriceps",par(`<rect x="78" y="226" width="19" height="78" rx="9"></rect>`))}
+    ${esp("Gemelos",par(`<ellipse cx="88" cy="348" rx="8" ry="27"></ellipse>`))}
+  </svg>`;
+}
+function cuerpoEspalda(){
+  return `<svg viewBox="0 0 200 406" class="mapa" aria-label="Vista de espalda">${sil}
+    ${esp("Cuello",`<rect x="90" y="49" width="20" height="16" rx="5"></rect>`)}
+    ${esp("Trapecio",`<path d="M100 62 L128 84 L118 100 L82 100 L72 84 Z"></path>`)}
+    ${esp("Espalda",`<path d="M82 104 L118 104 L112 152 L88 152 Z"></path>`)}
+    ${esp("Hombro",par(`<ellipse cx="72" cy="80" rx="14" ry="12"></ellipse>`))}
+    ${esp("Tríceps",par(`<ellipse cx="55" cy="112" rx="9" ry="22"></ellipse>`))}
+    ${esp("Agarre",par(`<ellipse cx="48" cy="180" rx="8" ry="24"></ellipse>`))}
+    ${esp("Glúteos",par(`<ellipse cx="88" cy="200" rx="14" ry="16"></ellipse>`))}
+    ${esp("Isquios",par(`<rect x="78" y="226" width="19" height="78" rx="9"></rect>`))}
+    ${esp("Gemelos",par(`<ellipse cx="88" cy="348" rx="8" ry="27"></ellipse>`))}
+  </svg>`;
+}
+
+function vZonas(app,bin){
+  const sel=[...zonasSel];
+  const usados=new Set(sesion.ejercicios.map(e=>e.n));
+  const reco=[];
+  misEjercicios.forEach(e=>{ if(zonasSel.has(e.m)) reco.push([e.n,TIPO[e.t]||P,e.m]) });
+  BIBLIOTECA.forEach(([,ls])=>ls.forEach(([n,t,m])=>{ if(zonasSel.has(m)) reco.push([n,TIPO[t]||P,m]) }));
+  reco.sort((a,b)=>sel.indexOf(a[2])-sel.indexOf(b[2]));
+  const enSesion=sesion.ejercicios.length;
+  app.innerHTML=`<p class="aviso" style="margin:12px 0 4px">Toca las zonas que vas a trabajar hoy.</p>
+    <div class="cuerpos">${cuerpoFrente()}${cuerpoEspalda()}</div>
+    <div class="chips" style="margin:4px 0 0">
+      ${SECTORES.map(z=>`<button class="chip ${zonasSel.has(z)?"on":""}" data-zona="${esc(z)}">${esc(z)}</button>`).join("")}
+    </div>
+    ${sel.length?`<div class="sec-lbl">${reco.length} ejercicios para ${esc(sel.join(", "))}</div>`
+      +reco.map(([n,c,m])=>`<button class="ej" style="display:flex;align-items:center;gap:11px;width:100%;padding:10px 13px;text-align:left;margin-bottom:7px;${usados.has(n)?"opacity:.5":""}"
+        data-add="${esc(n)}">${figura(n)}
+        <span style="flex:1;min-width:0;font-size:14.5px;font-weight:500">${esc(n)}
+          <span style="display:block;font-size:11.5px;color:var(--muted);font-weight:400;margin-top:3px"><b style="color:var(--accent);font-weight:600">${esc(m)}</b> · ${
+            c===R?"repeticiones":c===S?"segundos":c===D?"peso y metros":"peso y repeticiones"}${usados.has(n)?" · agregado":""}</span></span>
+        <span style="font-family:var(--f-disp);font-size:22px;color:var(--accent);flex:none">${usados.has(n)?"✓":"+"}</span></button>`).join("")
+      :`<div class="vacio" style="margin-top:12px"><strong>Ninguna zona elegida</strong>Toca el cuerpo o una etiqueta y aquí aparecen los ejercicios que trabajan esa zona.</div>`}
+    <button class="pick-card alt" id="addEj" style="margin-top:4px;padding:13px 14px;text-align:center"><h2 style="font-size:17px">Buscar en la biblioteca</h2></button>
+    ${enSesion?`<div class="sec-lbl">Elegidos · ${enSesion} ejercicio${enSesion===1?"":"s"}</div>`
+      +sesion.ejercicios.map((e,i)=>`<div class="reord" style="height:auto;padding:9px 11px 9px 7px;align-items:center">
+        ${figura(e.n)}
+        <span class="nm">${esc(e.n)}<em>${e.sets.length} series · ${esc(sectorDe(e.n)||"Ejercicio propio")}</em></span>
+        <button class="saca" data-saca="${i}" aria-label="Sacar ${esc(e.n)}">×</button>
+      </div>`).join("")
+      :""}
+    ${panelRut?`<div class="prog" style="margin-top:8px">
+      <h3 style="font-size:17px">Nombre de la rutina</h3>
+      <div style="display:flex;gap:7px;margin-top:9px">
+        <input id="rutN" value="${esc(nombreSugerido())}" autocomplete="off" enterkeyhint="done"
+          style="flex:1;min-width:0;background:var(--surf2);border:1px solid var(--line);border-radius:7px;color:var(--fg);padding:11px;font-family:var(--f-body);font-size:15px">
+        <button class="btn" id="rutOk" style="flex:0 0 auto;padding:11px 16px;font-size:17px">Guardar</button></div>
+      <p style="font-size:12px;color:var(--muted);margin:9px 0 0;line-height:1.45">${enSesion
+        ?"Guarda estos "+enSesion+" ejercicios como rutina para repetirla cuando quieras."
+        :"Puedes guardarla solo con el nombre y agregarle ejercicios después."}</p>
+     </div>`:""}`;
+  bin.innerHTML=`<button class="btn ghost" id="guardarRut">${panelRut?"Cancelar":"Guardar rutina"}</button>
+    <button class="btn" id="volverSes" ${enSesion?"":"disabled"}>Entrenar${enSesion?" · "+enSesion:""}</button>`;
+  centrarFiguras();
+}
+
+const cuentaBiblioteca=()=>BIBLIOTECA.reduce((t,[,ls])=>t+ls.length,0)+misEjercicios.length;
+function vBiblioteca(app,bin){
+  const mirando=!sesion;                      // abierta desde Inicio: solo consulta
+  const q=normal(busqueda.trim());
+  const tipoTxt=c=>c===R?"repeticiones":c===S?"segundos":c===D?"peso y metros":"peso y repeticiones";
+  const enBase=n=>BIBLIOTECA.some(([,ls])=>ls.some(([x])=>x===n));
+  const registrados=misEjercicios.map(e=>[e.n,TIPO[e.t]||P,e.m||""]);
+  const deSesiones=[...new Set(historial.flatMap(s=>(s.ejercicios||[]).map(e=>e.n)))]
+    .filter(n=>!enBase(n)&&!misEjercicios.some(e=>e.n===n))
+    .map(n=>{const h=historial.find(s=>(s.ejercicios||[]).some(e=>e.n===n));
+      const e=h&&h.ejercicios.find(x=>x.n===n);
+      return [n,(e&&e.c)||P,""];});
+  const propios=registrados.concat(deSesiones);
+  const grupos=(propios.length?[["Tuyos",propios]]:[])
+    .concat(BIBLIOTECA.map(([cat,ls])=>[cat,ls.map(([n,t,m])=>[n,TIPO[t]||P,m])]));
+  const usados=new Set(mirando?[]:sesion.ejercicios.map(e=>e.n));
+  const pasa=(n,m)=>(!q||normal(n).includes(q))&&(!filtroSector||m===filtroSector);
+  const filtrados=grupos.map(([cat,ls])=>[cat,ls.filter(([n,,m])=>pasa(n,m))]).filter(([,ls])=>ls.length);
+  const exacto=grupos.some(([,ls])=>ls.some(([n])=>normal(n)===q));
+  const hay=new Set(BIBLIOTECA.flatMap(([,ls])=>ls.map(([,,m])=>m)));
+  app.innerHTML=`<div style="height:12px"></div>
+    <input id="busca" placeholder="Buscar ejercicio" value="${esc(busqueda)}" autocomplete="off"
+      style="width:100%;background:var(--surf2);border:1px solid var(--line);border-radius:9px;color:var(--fg);padding:12px 13px;font-family:var(--f-body);font-size:15px">
+    <div class="chips">
+      <button class="chip ${filtroSector?"":"on"}" data-sector="">Todo</button>
+      ${SECTORES.filter(s=>hay.has(s)).map(s=>`<button class="chip ${filtroSector===s?"on":""}" data-sector="${esc(s)}">${esc(s)}</button>`).join("")}
+    </div>
+    ${nuevoEj?`<div class="prog" style="margin-top:8px">
+      <h3 style="font-size:17px">Nuevo ejercicio</h3>
+      <input id="nuevoNom" value="${esc(nuevoEj.n)}" placeholder="Nombre del ejercicio" autocomplete="off"
+        style="width:100%;margin-top:9px;background:var(--surf2);border:1px solid var(--line);border-radius:9px;color:var(--fg);padding:11px 12px;font-family:var(--f-body);font-size:15px">
+      <p style="font-size:12px;color:var(--muted);margin:11px 0 7px">¿Qué parte del cuerpo trabaja?</p>
+      <div class="chips" style="margin:0">
+        ${SECTORES.map(s=>`<button class="chip ${nuevoEj.m===s?"on":""}" data-nsector="${esc(s)}">${esc(s)}</button>`).join("")}
+      </div>
+      <p style="font-size:12px;color:var(--muted);margin:11px 0 7px">¿Qué anotas en cada serie?</p>
+      <div class="chips" style="margin:0">
+        <button class="chip ${nuevoEj.t==="p"?"on":""}" data-ntipo="p">Peso y reps</button>
+        <button class="chip ${nuevoEj.t==="r"?"on":""}" data-ntipo="r">Solo reps</button>
+        <button class="chip ${nuevoEj.t==="s"?"on":""}" data-ntipo="s">Segundos</button>
+        <button class="chip ${nuevoEj.t==="d"?"on":""}" data-ntipo="d">Peso y metros</button>
+      </div>
+      <div style="display:flex;gap:7px;margin-top:12px">
+        <button class="btn" id="guardarEj" style="flex:1;padding:11px;font-size:17px">Guardar${mirando?"":" y agregar"}</button>
+        <button id="cancelarEj" style="flex:0 0 auto;background:none;border:1px solid var(--line);border-radius:9px;padding:11px 15px;color:var(--muted)">Cancelar</button>
+      </div></div>`
+    :`<div style="display:flex;gap:7px;margin-top:8px">
+      <button class="chip crea" id="nuevoEjercicio" style="flex:1;text-align:center;padding:11px"
+        >＋ Nuevo ejercicio${q&&!exacto?` «${esc(busqueda.trim())}»`:""}</button>
+     </div>`}
+    ${filtrados.length?filtrados.map(([cat,ls])=>`<div class="sec-lbl">${esc(cat)}</div>`+
+      ls.map(([n,c,m])=>{
+        const u=mirando?ultimaVez(n):null;
+        return `<${mirando?"div":"button"} class="ej" style="display:flex;align-items:center;gap:11px;width:100%;padding:10px 13px;text-align:left;margin-bottom:7px;${usados.has(n)?"opacity:.5":""}"
+        ${mirando?"":`data-add="${esc(n)}"`}>${figura(n)}
+        <span style="flex:1;min-width:0;font-size:14.5px;font-weight:500">${esc(n)}
+          <span style="display:block;font-size:11.5px;color:var(--muted);font-weight:400;margin-top:3px">${
+            m?`<b style="color:var(--accent);font-weight:600">${esc(m)}</b> · `:""}${tipoTxt(c)}${usados.has(n)?" · ya está en la sesión":""}</span>
+          ${mirando?`<span style="display:block;font-size:11.5px;color:var(--muted);font-weight:400;margin-top:3px">${
+            u?`Última vez <b style="color:var(--fg)">${esc(resumenSets(u.sets))}</b> · ${fechaCorta(u.fecha)}`:esc(tip(n))}</span>`:""}</span>
+        ${mirando?(modoEdicion&&misEjercicios.some(x=>x.n===n)
+            ?`<button class="mvx${ejArmado===n?" peligro":""}" data-borrarej="${esc(n)}">${ejArmado===n?"¿Seguro?":"Borrar"}</button>`:"")
+          :`<span style="font-family:var(--f-disp);font-size:22px;color:var(--accent);flex:none">${usados.has(n)?"✓":"+"}</span>`}
+        </${mirando?"div":"button"}>`}).join("")).join("")
+      :`<div class="vacio" style="margin-top:14px"><strong>Sin resultados</strong>${
+        filtroSector?"Prueba con otro sector o toca Todo."
+        :mirando?"Los ejercicios propios aparecen aquí después de usarlos una vez."
+        :"Escribe el nombre y créalo como ejercicio propio."}</div>`}
+    ${mirando?`<p class="aviso">Para armar una rutina con estos ejercicios, usa <b>Crear rutina</b> en el inicio.${
+      misEjercicios.length?" Los tuyos se borran con el botón de modificar, arriba.":""}</p>`:""}`;
+  bin.innerHTML=`<button class="btn" id="volverSes">${mirando?"Volver":"Listo"}</button>`;
+  const nn=document.getElementById("nuevoNom");
+  if(nn) nn.oninput=()=>{ if(nuevoEj) nuevoEj.n=nn.value };
+  const b=document.getElementById("busca");
+  b.oninput=()=>{busqueda=b.value; const pos=b.selectionStart; vBiblioteca(app,bin);
+    const nb=document.getElementById("busca"); nb.focus(); try{nb.setSelectionRange(pos,pos)}catch(err){}};
+  centrarFiguras();
+}
+async function terminar(){
+  const s={id:sesion.id,fecha:sesion.fecha,ts:sesion.ts,rutina:sesion.rutina,nombre:sesion.nombre,
+    ejercicios:sesion.ejercicios.map(e=>({n:e.n,o:e.o,c:e.c,nota:e.nota||"",
+      sets:e.sets.filter(hechoSet).map(x=>{const o={ok:true};
+        e.c.forEach(c=>{if(x[c]!=null&&x[c]!=="")o[c]=x[c]});
+        if(o.peso!=null) o.u=uniDe(x);
+        return o})}))
+      .filter(e=>e.sets.length)};
+  if(!s.ejercicios.length){avisar("No hay series marcadas");return}
+  await guardarSesion(s); sesion=null; borrarCurso(); vista="inicio"; render();
+  avisar("Sesión guardada");
+}
+
+/* empezar una sesión nueva descarta la que quedó a medias: avisa antes de hacerlo */
+let arranqueArmado=null;
+function chocaConCurso(k){
+  const c=leerCurso();
+  if(!c||(sesion&&c.id===sesion.id)) return false;
+  if(arranqueArmado===k){ arranqueArmado=null; return false }
+  arranqueArmado=k;
+  avisar("Tienes «"+c.nombre+"» a medio hacer. Toca otra vez para empezar esta y descartarla");
+  setTimeout(()=>{ if(arranqueArmado===k) arranqueArmado=null },6000);
+  return true;
+}
+
+/* ---------- exportar respaldo ----------
+   Solo lee lo que ya está en memoria y en el teléfono,
+   así funciona igual sin señal. Formato versionado para importarlo en la PWA. */
+function armarRespaldo(){
+  const d=new Date(), dos=n=>String(n).padStart(2,"0");
+  const local=hoyISO()+"T"+dos(d.getHours())+":"+dos(d.getMinutes());
+  const copia=x=>JSON.parse(JSON.stringify(x??null));
+  return {
+    formato:"pesas-enduro-respaldo",
+    version:1,
+    app:"Pesas Enduro",
+    exportado:d.toISOString(),
+    exportadoLocal:local,
+    origen:"solo-telefono",
+    conteo:{sesiones:historial.length,rutinasPropias:rutinasPropias.length,ejerciciosPropios:misEjercicios.length},
+    sesiones:copia(historial),
+    rutinasPropias:copia(rutinasPropias),
+    ejerciciosPropios:copia(misEjercicios),
+    configuracion:{unidad:unidad,basesOcultas:copia(basesOcultas),cortes:cortesTotal()},
+    sesionEnCurso:copia(leerCurso()),
+    rutinasBase:BASES.concat("libre").map(k=>({id:k,nombre:RUTINAS[k].nombre,sub:RUTINAS[k].sub,oculta:basesOcultas.includes(k)})),
+    leyenda:{
+      campos:"peso y reps | reps | seg | peso y metros (c de cada ejercicio)",
+      tipoEjercicioPropio:{p:"peso+reps",r:"reps",s:"segundos",d:"peso+metros"},
+      u:"unidad del peso de cada serie (kg o lb)",
+      o:"objetivo series×reps"
+    }
+  };
+}
+async function exportarRespaldo(){
+  if(exportando) return;                         // dos toques seguidos no abren dos avisos
+  exportando=true; if(vista==="historial") render();
+  const r=armarRespaldo();
+  const nombre="pesas-enduro-respaldo-"+hoyISO()+".json";
+  const texto=JSON.stringify(r,null,2);
+  const fin=msg=>{exportando=false; if(vista==="historial") render(); if(msg) avisar(msg)};
+  try{
+    const url=URL.createObjectURL(new Blob([texto],{type:"application/json"}));
+    const a=document.createElement("a"); a.href=url; a.download=nombre;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),30000);
+    fin("Respaldo descargado: "+r.conteo.sesiones+" sesiones");
+  }catch(e){ fin("No se pudo descargar en este visor") }
+}
+
+/* ---------- navegación hacia atrás ---------- */
+const puedeVolver=()=>!(vista==="inicio"&&!reordenar);
+function irAtras(){
+  if(!puedeVolver()) return false;
+  if(reordenar){reordenar=false;render();return true}
+  if(vista==="rutinas"){vista="inicio";render();return true}
+  if(vista==="zonas"){ if(panelRut){panelRut=false;render();return true} sesion=null;vista="inicio";render();return true}
+  if(vista==="detalle"){vista="historial";render();return true}
+  if(vista==="biblioteca"){
+    if(!sesion) vista="inicio";                                // abierta solo para consultarla
+    else if(sesion.editando) vista="sesion";                   // el editor acepta cero ejercicios
+    else if(!sesion.ejercicios.length){sesion=null;vista="inicio"}
+    else vista="sesion";
+    render(); return true}
+  if(sesion&&sesion.editando){const n=sesion.esNueva&&!sesion.guardada;descartarBorrador();sesion=null;vista="rutinas";render();
+    if(n)avisar("Rutina descartada"); return true}
+  const g=sesionViva(sesion); if(g) pausarSesion(); sesion=null; vista="inicio"; render();
+  if(g)avisar("Guardada: puedes continuarla desde Inicio");
+  return true;
+}
+
+/* el gesto de atrás del sistema llega como un paso de historial: se guarda una
+   entrada mientras haya dónde volver, y al consumirla se retrocede dentro de la app */
+let marcaPropia=false;
+function marcarHistorial(){
+  if(!puedeVolver()||location.hash==="#nav") return;
+  try{ marcaPropia=true; location.hash="nav"; setTimeout(()=>{marcaPropia=false},0) }catch(e){}
+}
+window.addEventListener("hashchange",()=>{
+  if(marcaPropia||location.hash==="#nav") return;
+  if(irAtras()) marcarHistorial();                              // sigue habiendo dónde volver
+});
+
+/* y el mismo gesto hecho dentro de la página: desde cualquier borde hacia el centro */
+(function gestos(){
+  let x0=0,y0=0,activo=false;
+  addEventListener("touchstart",ev=>{
+    if(ev.touches.length!==1||!puedeVolver()){activo=false;return}
+    const t=ev.touches[0], a=ev.target;
+    if(a.closest&&a.closest(".grip,input,textarea,.serie")){activo=false;return}
+    x0=t.clientX; y0=t.clientY;
+    activo = x0<=28 || x0>=innerWidth-28;                       // solo empezando en un borde
+  },{passive:true});
+  addEventListener("touchend",ev=>{
+    if(!activo) return; activo=false;
+    const t=ev.changedTouches[0], dx=t.clientX-x0, dy=t.clientY-y0;
+    if(Math.abs(dx)<70||Math.abs(dy)>Math.abs(dx)*0.6) return;  // tiene que ser claramente horizontal
+    if((x0<=28&&dx>0)||(x0>=innerWidth-28&&dx<0)) irAtras();
+  },{passive:true});
+})();
+
+/* ---------- eventos ---------- */
+/* tocar kg/lb no debe bajar el teclado mientras anotas un peso */
+document.addEventListener("pointerdown",ev=>{
+  const b=ev.target.closest&&ev.target.closest("[data-uniej]");
+  const a=document.activeElement;
+  if(b&&a&&(a.tagName==="INPUT"||a.tagName==="TEXTAREA")) ev.preventDefault();
+},{passive:false});
+
+document.addEventListener("click",ev=>{
+  if(!ev.target||!ev.target.closest) return;
+  const t=ev.target.closest("[data-ir],[data-abrir],[data-ok],[data-ver],[data-usar],[data-uniej],[data-copia],[data-borrarses],[data-saca],[data-mas],[data-menos],[data-add],[data-quita],[data-quitaSes],[data-sector],[data-nsector],[data-ntipo],[data-borrarej],[data-borrarRut],[data-editarRut],[data-copiarRut],[data-ocultarbase],[data-crear],[data-zona],#cancelar,#terminar,#addEj,#atras,#tema,#uni,#borrar,#volverSes,#ordenar,#finOrden,#guardarRut,#rutOk,#guardarCambios,#actualizarRut,#verRutinas,#crearRutina,#retomar,#restaurarBases,#irSesiones,#nuevoEjercicio,#guardarEj,#cancelarEj,#descartarCurso,#resetCortes,#exportar");
+  if(!t) return;
+  if(t.id==="tema"){const r=document.documentElement;
+    const oscuro=r.getAttribute("data-theme")==="dark"||(!r.getAttribute("data-theme")&&matchMedia("(prefers-color-scheme:dark)").matches);
+    r.setAttribute("data-theme",oscuro?"light":"dark");return}
+  if(t.id==="uni"){unidad=unidad==="kg"?"lb":"kg";guardarUnidad();render();return}
+  if(t.id==="verRutinas"){
+    if(vista==="historial"||vista==="rutinas"||vista==="biblioteca"){   // modifica la pantalla abierta
+      modoEdicion=!modoEdicion; sesArmada=null; baseArmada=null; rutArmada=null; ejArmado=null; render();
+      avisar(modoEdicion
+        ?(vista==="historial"?"Puedes borrar sesiones"
+          :vista==="rutinas"?"Puedes borrar rutinas":"Puedes borrar los ejercicios que agregaste")
+        :"Listo");
+      return}
+    if(sesion&&!sesion.editando){
+      if(sesion.ejercicios.some(e=>e.sets.some(hechoSet))){
+        avisar("Termina o pausa la sesión primero"); return}
+      pausarSesion();
+      // dentro de una rutina propia: edita esa misma, sin pasar por el listado
+      const r=String(sesion.rutina||"");
+      if(r.indexOf("c:")===0&&rutinasPropias.some(x=>x.id===r.slice(2))){
+        reordenar=false; abrirEditor(r.slice(2)); sesion.desdeSesion=true; render(); return}
+    }
+    descartarBorrador();
+    sesion=null; reordenar=false; vista="rutinas"; render(); return}
+  if(t.id==="crearRutina"){abrirSesion("libre");return}
+  if(t.id==="retomar"){const c=leerCurso(); if(!c) return;
+    sesion=c; reordenar=false; panelRut=false; quitarArmado=null; vista="sesion"; render();
+    avisar("Sesión recuperada"); return}
+  if(t.id==="resetCortes"){lsCortes(0); render(); avisar("Contador reiniciado"); return}
+  if(t.id==="descartarCurso"){borrarCurso();
+    render(); avisar("Sesión descartada"); return}
+  if(t.id==="ordenar"){reordenar=!reordenar;render();return}
+  if(t.id==="finOrden"){reordenar=false;render();return}
+  if(t.id==="atras"){ irAtras(); return}
+  if(t.id==="exportar"){ exportarRespaldo(); return}
+  if(t.id==="volverSes"){
+    if(!sesion){ vista="inicio"; render(); return}            // la biblioteca abierta para mirar
+    if(!sesion.ejercicios.length&&!sesion.editando){avisar("Agrega al menos un ejercicio");return}
+    if(!sesion.editando&&(sesion.armando||vista==="zonas")){                    // vas a entrenar lo recién armado
+      if(chocaConCurso("libre")) return;
+      borrarCurso(); delete sesion.armando;
+    }
+    vista="sesion"; render(); return}
+  if(t.dataset.add){ agregarEjercicio(t.dataset.add, buscarCampos(t.dataset.add)); render(); return}
+  if(t.id==="nuevoEjercicio"){ nuevoEj={n:busqueda.trim(),m:"",t:"p"}; render();
+    const el=document.getElementById("nuevoNom"); if(el&&!nuevoEj.n) el.focus(); return}
+  if(t.id==="cancelarEj"){ nuevoEj=null; render(); return}
+  if(t.dataset.nsector){ if(nuevoEj){nuevoEj.m=nuevoEj.m===t.dataset.nsector?"":t.dataset.nsector; render()} return}
+  if(t.dataset.ntipo){ if(nuevoEj){nuevoEj.t=t.dataset.ntipo; render()} return}
+  if(t.id==="guardarEj"){
+    const el=document.getElementById("nuevoNom"), n=((el?el.value:nuevoEj.n)||"").trim();
+    if(!n){ avisar("Ponle un nombre"); if(el) el.focus(); return}
+    if(!nuevoEj.m){ avisar("Elige qué parte del cuerpo trabaja"); return}
+    const clave=normal(n);
+    if(misEjercicios.some(e=>normal(e.n)===clave)||BIBLIOTECA.some(([,ls])=>ls.some(([x])=>normal(x)===clave))){
+      avisar("«"+n+"» ya está en la biblioteca"); return}
+    misEjercicios=misEjercicios.concat({n:n,t:nuevoEj.t||"p",m:nuevoEj.m});
+    guardarConfig();
+    const conSesion=!!sesion;
+    nuevoEj=null; busqueda="";
+    if(conSesion){ agregarEjercicio(n,TIPO[misEjercicios[misEjercicios.length-1].t]||P); vista="sesion" }
+    render(); avisar(conSesion?n+" creado y agregado":n+" quedó en la biblioteca"); return}
+  if(t.dataset.borrarej){ const n=t.dataset.borrarej;
+    if(ejArmado!==n){ ejArmado=n; render();
+      setTimeout(()=>{ if(ejArmado===n){ejArmado=null; if(vista==="biblioteca") render()} },4000);
+      return}
+    ejArmado=null;
+    misEjercicios=misEjercicios.filter(e=>e.n!==n); guardarConfig(); render();
+    avisar(n+" salió de la biblioteca"); return}
+  if(t.dataset.ir){const k=t.dataset.ir;
+    if(k==="historial"||k==="progreso"||k==="rutinas"||k==="biblioteca"){
+      if(k==="biblioteca"){ sesion=null; busqueda=""; filtroSector="" }
+      vista=k;
+    } else { if(chocaConCurso(k)) return; abrirSesion(k); return }
+    render();return}
+  if(t.dataset.borrarrut){const id=t.dataset.borrarrut;
+    if(rutArmada!==id){                                  // primer toque: pide confirmación
+      rutArmada=id; render();
+      setTimeout(()=>{ if(rutArmada===id){rutArmada=null; if(vista==="rutinas") render()} },4000);
+      return}
+    rutArmada=null;
+    borrarRutina(id).then(()=>{render();avisar("Rutina borrada")}); return}
+  if(t.dataset.ocultarbase){const k=t.dataset.ocultarbase;
+    if(baseArmada!==k){
+      baseArmada=k; render();
+      setTimeout(()=>{ if(baseArmada===k){baseArmada=null; if(vista==="rutinas") render()} },4000);
+      return}
+    baseArmada=null; ocultarBase(k); render();
+    avisar("«"+RUTINAS[k].nombre+"» fuera de la lista"); return}
+  if(t.id==="restaurarBases"){restaurarBases(); render(); avisar("Rutinas base restauradas"); return}
+  if(t.id==="irSesiones"){modoEdicion=true; sesArmada=null; vista="historial"; render(); return}
+  if(t.dataset.editarrut){abrirEditor(t.dataset.editarrut); return}
+  if(t.dataset.copiarrut){copiarRutina(t.dataset.copiarrut); return}
+  if(t.id==="guardarCambios"){guardarCambios(); return}
+  if(t.id==="actualizarRut"){actualizarRutinaDesdeSesion(); return}
+  if(t.dataset.quitases!=null&&t.dataset.quitases!==""){const i=+t.dataset.quitases;
+    if(quitarArmado!==i){                                  // primer toque: pide confirmación
+      quitarArmado=i; render();
+      clearTimeout(quitarArmado._t);
+      setTimeout(()=>{ if(quitarArmado===i){quitarArmado=null; if(vista==="sesion") render()} },4000);
+      return}
+    const [q]=sesion.ejercicios.splice(i,1); quitarArmado=null; render();
+    avisar(q.n+" quitado de esta sesión"); return}
+  if(t.dataset.quita!=null&&t.dataset.quita!==""){const i=+t.dataset.quita;
+    if(sesion.ejercicios.length<=1){avisar("La rutina necesita al menos un ejercicio");return}
+    const [q]=sesion.ejercicios.splice(i,1); render(); avisar(q.n+" quitado"); return}
+  if(t.dataset.sector!=null){filtroSector=t.dataset.sector; render(); return}
+  if(t.dataset.zona){const z=t.dataset.zona;
+    if(zonasSel.has(z)) zonasSel.delete(z); else zonasSel.add(z);
+    render(); return}
+  if(t.id==="guardarRut"){panelRut=!panelRut; render();
+    const el=document.getElementById("rutN"); if(el){el.focus();el.select()} return}
+  if(t.id==="rutOk"){const el=document.getElementById("rutN"), n=(el?el.value:"").trim();
+    if(!n){if(el)el.focus();return}
+    const desdeMapa=vista==="zonas";
+    if(vista==="detalle"&&detalle){                      // una sesión ya terminada pasa a ser rutina
+      const lista=(detalle.ejercicios||[]).filter(e=>(e.sets||[]).some(hechoSet))
+        .map(e=>({n:e.n,c:e.c,sets:(e.sets||[]).filter(hechoSet)}));
+      if(!lista.length){avisar("Esta sesión no tiene series marcadas"); return}
+      guardarRutina(n,lista);
+    } else guardarRutina(n);
+    panelRut=false;
+    if(desdeMapa){ sesion=null; vista="inicio" }
+    render(); return}
+  if(t.dataset.borrarses){const id=t.dataset.borrarses;
+    if(sesArmada!==id){                                  // primer toque: pide confirmación
+      sesArmada=id; render();
+      setTimeout(()=>{ if(sesArmada===id){sesArmada=null; if(vista==="historial") render()} },4000);
+      return}
+    sesArmada=null; borrarSesion(id);
+    if(detalle&&detalle.id===id) detalle=null;
+    render(); avisar("Sesión borrada"); return}
+  if(t.dataset.ver){detalle=historial.find(s=>s.id===t.dataset.ver);
+    if(detalle){panelRut=false; vista="detalle"; render()} return}
+  if(t.id==="borrar"){borrarSesion(detalle.id);detalle=null;vista="historial";render();avisar("Sesión borrada");return}
+  if(t.id==="cancelar"){const e=sesion&&sesion.editando,n=sesion&&sesion.esNueva&&!sesion.guardada,g=!e&&sesionViva(sesion);
+    if(g) pausarSesion();
+    descartarBorrador(); sesion=null; vista=e?"rutinas":"inicio"; render();
+    if(n) avisar("Rutina descartada");
+    else if(g) avisar("Guardada: puedes continuarla desde Inicio"); return}
+  if(t.id==="terminar"){terminar();return}
+  if(t.id==="addEj"){busqueda="";vista="biblioteca";render();return}
+  if(t.dataset.abrir!=null){const i=+t.dataset.abrir;
+    sesion.ejercicios[i].abierto=!sesion.ejercicios[i].abierto; render();
+    const el=document.querySelector(`[data-ej="${i}"]`); if(el&&sesion.ejercicios[i].abierto)
+      el.scrollIntoView({block:"nearest",behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"});
+    return}
+  if(t.dataset.usar){const[i,j,c]=t.dataset.usar.split("|"), e=sesion.ejercicios[+i];
+    const pend=e.sets.findIndex((x,k)=>k<+j&&!x.ok);
+    if(pend>=0){avisar("Cierra primero la serie "+(pend+1)); return}
+    const p=prevSet(e.n,+j);
+    if(p&&p[c]!=null&&p[c]!==""){ e.sets[+j][c]=p[c]; if(c==="peso"&&p.u) e.sets[+j].u=p.u }
+    render(); return}
+  if(t.dataset.saca!=null&&t.dataset.saca!==""){const i=+t.dataset.saca;
+    const [q]=sesion.ejercicios.splice(i,1); render(); avisar(q.n+" sacado"); return}
+  if(t.dataset.copia){const[i,j]=t.dataset.copia.split("|").map(Number), e=sesion.ejercicios[i];
+    const a=e.sets[j-1], d=e.sets[j];
+    e.c.forEach(c=>{ if(a[c]!=null&&String(a[c]).trim()!=="") d[c]=a[c] });
+    if(a.u) d.u=a.u;
+    render(); return}
+  if(t.dataset.uniej!=null&&t.dataset.uniej!==""){const i=+t.dataset.uniej, e=sesion.ejercicios[i];
+    const nueva=uniDe(e.sets[0])==="kg"?"lb":"kg";
+    e.sets.forEach(s=>{s.u=nueva});          // todas las series de ESTE ejercicio
+    render(); avisar(e.n+" en "+nueva); return}
+  if(t.dataset.mas){const i=+t.dataset.mas, e=sesion.ejercicios[i];
+    e.sets.push(semilla(e)); render(); return}
+  if(t.dataset.menos){const i=+t.dataset.menos, e=sesion.ejercicios[i];
+    if(e.sets.length<=1) return;
+    const u=e.sets[e.sets.length-1];
+    const conDatos=u.ok||e.c.some(c=>u[c]!=null&&String(u[c]).trim()!=="");
+    if(conDatos&&menosArmado!==i){                       // la última serie tiene algo anotado
+      menosArmado=i; render();
+      setTimeout(()=>{ if(menosArmado===i){menosArmado=null; if(vista==="sesion") render()} },4000);
+      return}
+    e.sets.pop(); menosArmado=null; render();
+    if(conDatos) avisar("Serie borrada"); return}
+  if(t.dataset.ok){const[i,j]=t.dataset.ok.split("|").map(Number), e=sesion.ejercicios[i], s=e.sets[j];
+    if(!s.ok){
+      const pend=e.sets.findIndex((x,k)=>k<j&&!x.ok);     // ninguna serie se salta
+      if(pend>=0){
+        avisar("Cierra primero la serie "+(pend+1));
+        const f=e.c.find(c=>{const v=e.sets[pend][c];return v==null||String(v).trim()===""});
+        const inp=document.getElementById("c-"+i+"-"+pend+"-"+(f||e.c[0])); if(inp) inp.focus();
+        return}
+      const falta=e.c.filter(c=>s[c]==null||String(s[c]).trim()==="");
+      if(falta.length){
+        avisar("Falta "+falta.map(c=>etiqueta(c)||"el peso").join(" y "));
+        const inp=document.getElementById("c-"+i+"-"+j+"-"+falta[0]); if(inp) inp.focus();
+        return}
+      s.ok=true;
+    } else {
+      e.sets.forEach((x,k)=>{ if(k>=j) x.ok=false });        // al reabrir una, se reabren las siguientes
+    }
+    render(); return}
+});
+/* la tecla «listo» del teclado guarda la rutina: así no hay que alcanzar
+   el botón de abajo con el teclado abierto tapándolo */
+document.addEventListener("keydown",ev=>{
+  const z=ev.target&&ev.target.closest&&ev.target.closest("[data-zona]");
+  if(z&&(ev.key==="Enter"||ev.key===" ")){ ev.preventDefault();
+    const n=z.dataset.zona; if(zonasSel.has(n)) zonasSel.delete(n); else zonasSel.add(n);
+    render(); return}
+  if(ev.key==="Enter"&&ev.target&&ev.target.id==="rutN"){ ev.preventDefault(); ev.target.blur();
+    const ok=document.getElementById("rutOk"); if(ok) ok.click(); return}
+  if(ev.key!=="Enter"||!ev.target||ev.target.id!=="rutNom") return;
+  ev.preventDefault(); ev.target.blur();
+  if(sesion&&sesion.editando) guardarCambios();
+});
+document.addEventListener("input",ev=>{
+  const el=ev.target;
+  if(el.dataset.nom){ sesion.nombre=el.value; guardarCurso(); return}   // el nombre vive en la sesión, no solo en el input
+  if(el.dataset.in){const[i,j,c]=el.dataset.in.split("|"); sesion.ejercicios[+i].sets[+j][c]=el.value; guardarCurso(); return}
+  if(el.dataset.nota!=null){sesion.ejercicios[+el.dataset.nota].nota=el.value; guardarCurso()}
+});
+
+/* ---------- arranque ---------- */
+render();
+contarCorte();
+pedirPersistencia();
+(async()=>{
+  await cargar();
+  render();
+})();
+
+/* ---------- uso sin conexión ----------
+   el service worker guarda la app completa en el teléfono la primera vez que se abre */
+if("serviceWorker" in navigator&&location.protocol!=="file:"){
+  addEventListener("load",()=>{ navigator.serviceWorker.register("sw.js").catch(()=>{}) });
+}
