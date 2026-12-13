@@ -27,9 +27,13 @@ const CLAVES={
   rutinas:   LS+".rut",       // rutinas propias
   bases:     LS+".bases",     // rutinas base ocultas (las base en sí no se tocan)
   ejercicios:LS+".ejer",      // ejercicios propios de la biblioteca
-  unidad:    LS+".uni"        // kg o lb
+  unidad:    LS+".uni",       // kg o lb
+  tema:      LS+".tema"       // "dark" o "light" (sin elegir: oscuro)
 };
-const CONFIG=["curso","cortes","rutinas","bases","ejercicios","unidad"];
+const CONFIG=["curso","cortes","rutinas","bases","ejercicios","unidad","tema"];
+/* claves que además se copian al instante en localStorage: la sesión en curso
+   (por si el teléfono cierra la app de golpe) y el tema (se aplica antes de pintar) */
+const ESPEJO=["curso","tema"];
 const DB_NOMBRE="pesas-enduro", DB_VERSION=1;
 const BORRADAS="_borradas";   // ids de sesiones que borraste: la copia vieja de localStorage no las revive
 
@@ -109,8 +113,8 @@ const Almacen=(()=>{
       (Array.isArray(a)?a:[]).forEach(s=>{ if(s&&s.id!=null&&!ses.has(String(s.id))) ses.set(String(s.id),json({...s,id:String(s.id)})) });
       CONFIG.forEach(k=>{ const v=lsLeerCrudo(k); if(v!==undefined) cfg[k]=v });
     }
-    // la sesión en curso: localStorage se escribe al instante, es la copia más fresca
-    const c=lsLeerCrudo("curso"); if(c!==undefined) cfg.curso=c;
+    // la sesión en curso y el tema: localStorage se escribe al instante, es la copia más fresca
+    ESPEJO.forEach(k=>{ const c=lsLeerCrudo(k); if(c!==undefined) cfg[k]=c });
     ordenar();
     cargado=true;
   }
@@ -168,8 +172,8 @@ const Almacen=(()=>{
   }
   function escribirConfig(clave,valor){
     cfg[clave]=copia(valor);
-    if(clave==="curso") lsEscribirCrudo("curso",valor);
-    if(!db){ return clave==="curso"||lsEscribirCrudo(clave,valor) }
+    if(ESPEJO.includes(clave)) lsEscribirCrudo(clave,valor);
+    if(!db){ return ESPEJO.includes(clave)||lsEscribirCrudo(clave,valor) }
     const v=copia(valor);
     encolar(()=>tx(["config"],"readwrite",t=>{
       if(v==null) t.objectStore("config").delete(clave); else t.objectStore("config").put(v,clave);
@@ -215,6 +219,7 @@ const Almacen=(()=>{
     if(cfg.unidad===undefined&&(c.unidad==="kg"||c.unidad==="lb")){ camb.unidad=c.unidad; res.config.push("unidad") }
     if(cfg.bases===undefined&&Array.isArray(c.basesOcultas)){ camb.bases=copia(c.basesOcultas); res.config.push("rutinas base ocultas") }
     if(+c.cortes>(+cfg.cortes||0)) camb.cortes=+c.cortes;
+    if(cfg.tema===undefined&&(c.tema==="dark"||c.tema==="light")){ camb.tema=c.tema; lsEscribirCrudo("tema",c.tema); res.config.push("tema") }
     // una sesión que había quedado a medias: solo si aquí no tienes otra
     const sc=r.sesionEnCurso;
     if(sc&&Array.isArray(sc.ejercicios)&&sc.ejercicios.length&&!cfg.curso&&!ses.has(String(sc.id))){
@@ -252,7 +257,7 @@ const Almacen=(()=>{
     },
     escribir(clave,valor){
       // antes de terminar de cargar, la app solo tiene datos vacíos: escribirlos borraría lo guardado
-      if(!cargado){ if(clave==="curso") return lsEscribirCrudo("curso",valor); return false }
+      if(!cargado){ if(ESPEJO.includes(clave)) return lsEscribirCrudo(clave,valor); return false }
       return clave==="sesiones"?escribirSesiones(valor):escribirConfig(clave,valor);
     },
     borrar(clave){ if(clave==="curso") lsEscribirCrudo("curso",null);
@@ -271,6 +276,7 @@ function lsEjer(a){ if(a) Almacen.escribir("ejercicios",a); const r=Almacen.leer
 function lsUnidad(u){ if(u) Almacen.escribir("unidad",u); const v=Almacen.leer("unidad",null); return v==="kg"||v==="lb"?v:null }
 function lsCurso(s){ if(s!==undefined){ if(s) Almacen.escribir("curso",s); else Almacen.borrar("curso") }
   return Almacen.leer("curso",null) }
+function lsTema(t){ if(t) Almacen.escribir("tema",t); const v=Almacen.leer("tema",null); return v==="light"||v==="dark"?v:null }
 function lsCortes(n){ if(n!=null) Almacen.escribir("cortes",+n||0); return +Almacen.leer("cortes",0)||0 }
 
 /* pide al navegador que no borre estos datos cuando le falte espacio */

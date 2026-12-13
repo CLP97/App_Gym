@@ -1,4 +1,5 @@
-/* Layout: una columna, cabecera fija, tarjetas de ejercicio apiladas, barra de acción abajo. Dark-first: se usa en un gimnasio.
+/* Tema: oscuro siempre, salvo que elijas Claro con ◐ (se guarda en la configuración, ver js/almacen.js).
+   Layout: una columna, cabecera fija, tarjetas de ejercicio apiladas, barra de acción abajo. Dark-first: se usa en un gimnasio.
    Estilo Marino (B3): azul marino oscuro, dorado para lo que se toca, azul para lo ya hecho; Chakra Petch en títulos y números, Inter en texto; esquinas casi rectas. */
 :root{
   --bg:#050b18; --surf:#0b1630; --surf2:#13223f; --line:#1e3156;
@@ -8,14 +9,10 @@
   --f-disp:'Chakra Petch','Arial Narrow',sans-serif;
   --f-body:'Inter',system-ui,-apple-system,sans-serif;
   --r:6px; --r2:4px;
+  --pw:40px;            /* ancho de cada botón «Antes»: 44 px desde 390 px de pantalla */
   color-scheme:dark;
 }
-@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){
-  --bg:#eef1f7; --surf:#ffffff; --surf2:#e4e9f3; --line:#cdd5e4;
-  --fg:#0a1428; --muted:#55607a; --accent:#9a7212; --accent-soft:#9a72121a; --on-accent:#ffffff;
-  --ok:#1f3f7a; --ok-fg:#ffffff; --ok-ink:#1f3f7a; --ok-soft:#1f3f7a1a;
-  --sil:#dbe1ec; --zn:#ffffff; --border-strong:#a6b1c6; color-scheme:light;
-}}
+@media (min-width:390px){:root{--pw:44px}}
 :root[data-theme="light"]{
   --bg:#eef1f7; --surf:#ffffff; --surf2:#e4e9f3; --line:#cdd5e4;
   --fg:#0a1428; --muted:#55607a; --accent:#9a7212; --accent-soft:#9a72121a; --on-accent:#ffffff;
@@ -40,7 +37,7 @@ header{position:sticky;top:env(safe-area-inset-top,0px);z-index:15;background:va
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .h-sub{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.09em;margin-top:3px;font-family:var(--f-body)}
 [hidden]{display:none!important}
-.icon-btn{background:none;border:1px solid var(--line);border-radius:var(--r2);width:38px;height:38px;display:grid;place-items:center;
+.icon-btn{background:none;border:1px solid var(--line);border-radius:var(--r2);width:44px;height:44px;display:grid;place-items:center;
   flex:none;font-size:17px;line-height:1}
 .fig{flex:none;width:46px;height:46px;color:var(--fg);opacity:.9}
 .fig svg{display:block;width:100%;height:100%}
@@ -69,7 +66,7 @@ header{position:sticky;top:env(safe-area-inset-top,0px);z-index:15;background:va
 .ej-tap{display:flex;align-items:center;gap:11px;flex:1;min-width:0;background:none;border:0;padding:0;text-align:left;color:inherit;font:inherit}
 .uni-ej{flex:none;border:1px solid var(--line);border-radius:var(--r2);background:var(--surf2);color:var(--fg);
   font-family:var(--f-disp);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;
-  padding:8px 9px 7px;line-height:1}
+  min-width:44px;min-height:44px;padding:0 9px;line-height:1}
 .ej-n{font-family:var(--f-disp);font-size:17px;width:25px;height:25px;flex:none;display:grid;place-items:center;border-radius:50%;
   background:var(--surf2);color:var(--muted);line-height:1}
 .ej.listo .ej-n{background:var(--ok);color:var(--ok-fg)}
@@ -83,29 +80,29 @@ header{position:sticky;top:env(safe-area-inset-top,0px);z-index:15;background:va
 .ej-tip{margin:0 0 10px;font-size:12px;color:var(--muted);line-height:1.4}
 .ej-ult b{color:var(--accent);font-weight:600}
 .ej-obj{font-family:var(--f-disp);font-size:19px;color:var(--accent);flex:none;line-height:1}
-.ej-cuerpo{border-top:1px solid var(--line);padding:4px 14px 13px}
+.ej-cuerpo{border-top:1px solid var(--line);padding:4px 10px 13px}
 
 /* filas de serie */
-.serie{display:flex;align-items:center;gap:6px;padding:7px 0;border-bottom:1px solid var(--line)}
+.serie{display:flex;align-items:center;gap:5px;padding:6px 0;border-bottom:1px solid var(--line)}
 .serie:last-of-type{border-bottom:0}
-.serie-n{font-family:var(--f-disp);font-size:14px;color:var(--muted);width:16px;flex:none}
+.serie-n{font-family:var(--f-disp);font-size:14px;color:var(--muted);width:13px;flex:none}
 .antes{display:flex;gap:3px;flex:none}
 .ahora{display:flex;gap:5px;flex:1;min-width:0}
-.prev{width:36px;height:42px;padding:0;border-radius:var(--r2);border:1px dashed var(--line);
+.prev{width:var(--pw);height:46px;padding:0;border-radius:var(--r2);border:1px dashed var(--line);
   background:none;color:var(--accent);font-family:var(--f-disp);font-size:17px;line-height:1;display:grid;place-items:center}
 .prev:disabled{color:var(--muted);opacity:.35}
 .prev{grid-template-rows:auto auto;align-content:center;gap:2px}
-.prev small{font-family:var(--f-body);font-size:8px;line-height:1;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;white-space:nowrap}
+.prev small{font-family:var(--f-body);font-size:11px;line-height:1;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;white-space:nowrap}
 .prev.conv{border-color:var(--accent);border-style:dotted}
-.prev.conv small{color:var(--accent);text-transform:none;letter-spacing:0}
+.prev.conv small{color:var(--accent);text-transform:none;letter-spacing:-.02em}
 .uni-hist{margin-top:5px;padding:6px 9px 5px;font-size:11px}
 .uni-hist.peligro{border-color:var(--accent);color:var(--accent);background:var(--accent-soft);text-transform:none}
-.cop{flex:none;width:26px;height:42px;padding:0;border:0;background:none;color:var(--accent);
-  font-size:17px;line-height:1;border-radius:var(--r2)}
+.cop{flex:none;width:44px;height:46px;padding:0;border:1px dashed var(--line);background:none;color:var(--accent);
+  font-size:19px;line-height:1;border-radius:var(--r2)}
 .cop:disabled{color:var(--muted);opacity:.25}
-.cop-hueco{flex:none;width:26px}
+.cop-hueco{flex:none;width:44px}
 .serie-btns{display:flex;gap:7px;padding-top:10px}
-.serie-btns button{flex:1;background:var(--surf2);border:1px solid var(--line);border-radius:var(--r2);padding:9px;
+.serie-btns button{flex:1;background:var(--surf2);border:1px solid var(--line);border-radius:var(--r2);padding:0 9px;min-height:46px;
   font-family:var(--f-disp);font-size:15px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;line-height:1}
 .serie-btns button:disabled{opacity:.3}
 .serie-btns button.peligro{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
@@ -122,48 +119,54 @@ header{position:sticky;top:env(safe-area-inset-top,0px);z-index:15;background:va
 .grip i{display:block;width:21px;height:2.5px;border-radius:2px;background:var(--muted)}
 .reord.drag .grip i{background:var(--accent)}
 .mvx{flex:none;border:1px solid var(--line);background:var(--surf2);color:var(--muted);border-radius:var(--r2);
-  padding:8px 12px;font-size:12.5px;font-weight:500}
+  padding:0 13px;min-height:44px;font-size:13px;font-weight:500}
 .mvx.acc{color:var(--accent);border-color:var(--accent)}
 .mvx.peligro{color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}
-.saca{flex:none;width:34px;height:34px;border:1px solid var(--line);background:var(--surf2);color:var(--muted);
+.saca{flex:none;width:44px;height:44px;border:1px solid var(--line);background:var(--surf2);color:var(--muted);
   border-radius:var(--r2);font-size:18px;line-height:1}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:11px 0 4px}
-.chip{border:1px solid var(--line);background:none;color:var(--muted);border-radius:var(--r2);padding:6px 11px;
-  font-size:12px;font-weight:500;line-height:1.2}
+.chip{border:1px solid var(--line);background:none;color:var(--muted);border-radius:var(--r2);padding:0 12px;min-height:44px;
+  font-size:13px;font-weight:500;line-height:1.2}
 .chip.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
-.chip.crea{border-color:var(--accent);color:var(--accent);padding:8px 13px;font-size:12.5px}
+.chip.crea{border-color:var(--accent);color:var(--accent);padding:0 13px;font-size:13px}
 .cuerpos{display:flex;gap:8px;justify-content:center;margin:2px 0 10px}
 .mapa{flex:1;min-width:0;max-width:260px;height:auto;max-height:52vh;display:block}
 .mapa .zn{fill:var(--zn);stroke:var(--border-strong);stroke-width:1.4;cursor:pointer}
 .mapa .zn:hover{stroke:var(--accent)}
 .mapa .zn[aria-pressed="true"]{fill:var(--accent);stroke:var(--accent)}
 .mapa .zn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.prev-cab{display:flex;gap:6px;align-items:center;padding:9px 0 1px;font-size:9.5px;text-transform:uppercase;
+.prev-cab{display:flex;gap:5px;align-items:center;padding:9px 0 1px;font-size:11px;text-transform:uppercase;
   letter-spacing:.09em;color:var(--muted);font-weight:600}
-.prev-cab i{font-style:normal;width:16px;flex:none}
+.prev-cab i{font-style:normal;width:13px;flex:none}
 .prev-cab b{flex:none;text-align:center;font-weight:600}
-.prev-cab span{flex:1;padding-left:5px}
-.campo{flex:1;min-width:0;position:relative;height:42px}
-.campo input{display:block;width:100%;height:42px;background:var(--surf2);border:1px solid var(--line);border-radius:var(--r2);
-  color:var(--fg);font-family:var(--f-disp);font-size:19px;padding:0 30px 0 9px;text-align:left;-moz-appearance:textfield}
+.prev-cab span{flex:1;min-width:0;display:flex;gap:5px}
+.prev-cab span em{flex:1;min-width:0;font-style:normal;text-align:center}
+.campo{flex:1;min-width:0;position:relative;height:46px}
+.campo input{display:block;width:100%;height:46px;background:var(--surf2);border:1px solid var(--line);border-radius:var(--r2);
+  color:var(--fg);font-family:var(--f-disp);font-size:19px;padding:0 3px;text-align:center;-moz-appearance:textfield}
+/* la unidad va en la cabecera de la columna; dentro del campo solo si esa serie usa otra:
+   entonces va chica bajo el número */
+.campo.otra input{padding-bottom:13px}
+.campo.otra span{top:auto;bottom:4px;left:0;right:0;transform:none;text-align:center}
 .campo input::-webkit-outer-spin-button,.campo input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .campo input::placeholder{color:var(--muted);opacity:.6}
 .campo input:focus::placeholder{color:transparent}
-.campo span{position:absolute;right:6px;top:50%;transform:translateY(-50%);font-size:9px;color:var(--muted);
+.campo span{position:absolute;right:4px;top:50%;transform:translateY(-50%);font-size:11px;color:var(--muted);
   text-transform:uppercase;letter-spacing:.06em;pointer-events:none;line-height:1}
 .uni{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:1px solid var(--line);border-radius:var(--r2);
   background:var(--bg);color:var(--fg);font-size:9.5px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;
   padding:5px 5px 4px;line-height:1}
-.tick{flex:none;width:40px;height:42px;border-radius:var(--r2);border:1px solid var(--line);background:var(--surf2);
+.tick{flex:none;width:48px;height:46px;border-radius:var(--r2);border:1px solid var(--line);background:var(--surf2);
   display:grid;place-items:center;font-size:17px;color:var(--muted)}
 .serie.hecha .tick{background:var(--ok);border-color:var(--ok);color:var(--ok-fg)}
 .tick.bloq{opacity:.3}
+.tick.peligro{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
 .serie.bloq .campo input{opacity:.35}
 .serie.bloq .prev{opacity:.2}
 .serie.bloq .serie-n{opacity:.4}
 .serie.hecha .campo input{opacity:.65}
 .nota-ej{width:100%;background:none;border:0;border-top:1px dashed var(--line);color:var(--muted);font-family:var(--f-body);
-  font-size:12.5px;padding:9px 0 0;margin-top:4px;resize:none}
+  font-size:16px;padding:9px 0 0;margin-top:4px;resize:none;min-height:44px}
 .nota-ej::placeholder{color:var(--muted);opacity:.65}
 
 /* barra inferior */
@@ -174,7 +177,15 @@ header{position:sticky;top:env(safe-area-inset-top,0px);z-index:15;background:va
 .btn{font-weight:700;flex:1;background:var(--accent);color:var(--on-accent);border:0;border-radius:var(--r2);padding:14px;font-family:var(--f-disp);
   font-size:20px;text-transform:uppercase;letter-spacing:.04em;line-height:1}
 .btn.ghost{background:none;border:1px solid var(--line);color:var(--fg);flex:0 0 auto;padding:14px 18px}
-.btn:disabled{opacity:.4}
+.barra-in>.btn{white-space:nowrap;min-height:50px}
+/* pantallas angostas (360 px): un poco menos de aire para que los campos y Terminar quepan sin cortar */
+@media (max-width:379px){
+  .ej-cuerpo{padding-inline:8px}
+  .serie,.ahora,.prev-cab,.prev-cab span{gap:4px}
+  .campo input{font-size:17px}
+  .barra-in>.btn{font-size:18px;padding-inline:12px}
+}
+.btn:disabled{background:none;border:1px solid var(--line);color:var(--muted);opacity:.7}
 /* temporizador de descanso: encima de Pausar / Terminar, al alcance del pulgar */
 .descanso{max-width:620px;margin:0 auto 10px}
 .desc-in{display:flex;align-items:center;gap:7px}
@@ -193,11 +204,21 @@ header{position:sticky;top:env(safe-area-inset-top,0px);z-index:15;background:va
 body.con-desc{padding-bottom:170px}
 body.con-desc .toast{bottom:calc(158px + env(safe-area-inset-bottom,0px))}
 /* confirmación al terminar con series sin marcar: en la barra, al alcance del pulgar */
-.fin-conf{flex:1;min-width:0}
-.fin-conf p{font-size:13px;line-height:1.45;margin:0 0 10px;color:var(--fg)}
+.fin-conf,.conf{flex:1;min-width:0}
+.fin-conf p,.conf p{font-size:13px;line-height:1.45;margin:0 0 10px;color:var(--fg)}
 .fin-btns{display:flex;gap:8px}
 .fin-btns .btn{flex:1;font-size:17px;padding:14px 8px}
 .fin-conf .fin-volver{display:block;width:100%;margin-top:8px;font-size:16px;padding:12px}
+/* F9: toda confirmación va en la barra de abajo, con dos botones; no en un aviso que se esfuma */
+.conf p b{color:var(--accent);font-weight:600}
+.conf .btn.si{background:var(--accent)}
+body.con-conf{padding-bottom:170px}
+body.con-conf .toast{opacity:0!important}
+/* botones de texto chicos de Inicio, Historial y detalle: también a 44 px */
+.mini{background:none;border:1px solid var(--line);border-radius:var(--r2);padding:0 14px;min-height:44px;color:var(--muted);font-size:13px}
+.mini.acc{color:var(--fg);font-weight:600}
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:4px}
+.dos .pick-card{margin:0;padding:13px 14px;text-align:center}
 /* botones que borran: separados, más grandes, y el segundo toque se ve en rojo de acento */
 .descartar{background:none;border:1px solid var(--line);border-radius:var(--r2);padding:10px 18px;min-height:44px;color:var(--muted);font-size:13px}
 .descartar.peligro{border-color:var(--accent);color:var(--accent);background:var(--accent-soft);font-weight:600}

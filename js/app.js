@@ -255,9 +255,30 @@ function centrarFiguras(){
 
 /* ---------- estado ---------- */
 let exportando=false, importando=false;
-let vista="inicio", sesion=null, historial=[], unidad="kg", detalle=null, claveVista=null, busqueda="", reordenar=false, rutinasPropias=[], panelRut=false, filtroSector="", quitarArmado=null, menosArmado=null, sesArmada=null, modoEdicion=false, basesOcultas=[], baseArmada=null, rutArmada=null,
-  misEjercicios=[], nuevoEj=null, ejArmado=null, uniHistArmada=null, gruposRut=[], zonasSel=new Set(),
-  finArmado=false, tickArmado=null, borrarDetArmado=false, descArmado=false;
+let vista="inicio", sesion=null, historial=[], unidad="kg", detalle=null, claveVista=null, busqueda="", reordenar=false, rutinasPropias=[], panelRut=false, filtroSector="", modoEdicion=false, basesOcultas=[],
+  misEjercicios=[], nuevoEj=null, gruposRut=[], zonasSel=new Set(),
+  finArmado=false;
+
+/* ---------- confirmaciones ----------
+   Todo lo que borra o descarta pide confirmar en una franja en la barra de abajo,
+   al alcance del pulgar, con dos botones claros. Se queda hasta que eliges: no se
+   esfuma como un aviso. Tocar otra vez el mismo botón también confirma (el doble
+   toque de siempre); cualquier otro toque, atrás o cambiar de pantalla la cancela. */
+let confirma=null;      // {clave, texto (HTML ya escapado), si, no, accion, alNo, vista}
+const armado=clave=>!!confirma&&confirma.clave===clave;
+function confirmar(clave,o,accion){
+  if(armado(clave)){ confirma=null; accion(); return }        // segundo toque en el mismo botón
+  confirma=null;
+  confirma={clave,texto:o.texto,si:o.si||"Sí",no:o.no||"Cancelar",alNo:o.alNo||null,accion,vista};
+  render();
+}
+function pintarConfirma(bin){
+  bin.innerHTML=`<div class="conf" role="alertdialog" aria-labelledby="confTxt" aria-live="assertive">
+    <p id="confTxt">${confirma.texto}</p>
+    <div class="fin-btns"><button class="btn ghost" id="confNo">${esc(confirma.no)}</button>
+      <button class="btn" id="confSi">${esc(confirma.si)}</button></div></div>`;
+}
+const pl=(n,uno,varios)=>n+" "+(n===1?uno:varios);
 
 /* ---------- almacenamiento: ver js/almacen.js (solo en el teléfono, sin nube) ---------- */
 
@@ -379,7 +400,14 @@ async function borrarRutina(id){
   rutinasPropias=rutinasPropias.filter(r=>r.id!==id); lsRut(rutinasPropias);
 }
 
+/* tema: oscuro salvo que hayas elegido Claro; se guarda en la configuración */
+function aplicarTema(t){
+  const claro=t==="light";
+  document.documentElement.setAttribute("data-theme",claro?"light":"dark");
+  const m=document.querySelector('meta[name="theme-color"]'); if(m) m.content=claro?"#eef1f7":"#050b18";
+}
 async function cargar(){
+  aplicarTema(lsTema());
   historial=lsLeer(); rutinasPropias=lsRut();
   basesOcultas=lsBases(); misEjercicios=lsEjer();
   const u=lsUnidad(); if(u==="kg"||u==="lb") unidad=u;
@@ -482,11 +510,8 @@ function render(){
   }catch(err){}
   const app=document.getElementById("app"), barra=document.getElementById("barra"),
         bin=document.getElementById("barra-in"), tit=document.getElementById("htit"),
-        sub=document.getElementById("hsub"), atras=document.getElementById("atras"),
-        bOrden=document.getElementById("ordenar");
+        sub=document.getElementById("hsub"), atras=document.getElementById("atras");
   atras.hidden = vista==="inicio";
-  bOrden.hidden = !(vista==="sesion"&&sesion&&sesion.ejercicios.length>1);
-  bOrden.classList.toggle("on",!!reordenar);
   const bRut=document.getElementById("verRutinas");
   /* «Modificar» actúa sobre la pantalla en la que estás, no siempre sobre las rutinas */
   bRut.hidden = !(vista==="inicio"||vista==="sesion"||vista==="historial"||vista==="rutinas"
@@ -498,15 +523,12 @@ function render(){
     :vista==="rutinas"?(modoEdicion?"Listo: dejar de modificar las rutinas":"Modificar o eliminar rutinas")
     :vista==="biblioteca"?(modoEdicion?"Listo: dejar de modificar la biblioteca":"Eliminar ejercicios tuyos")
     :vista==="sesion"?"Modificar esta rutina":"Rutinas: crear, modificar y eliminar");
-  if(vista!=="sesion"){ quitarArmado=null; menosArmado=null }
-  if(vista!=="historial") sesArmada=null;
-  if(vista!=="detalle"){ uniHistArmada=null; borrarDetArmado=false }
-  if(vista!=="inicio") descArmado=false;
-  if(vista!=="sesion"){ finArmado=false; tickArmado=null }
+  if(vista!=="sesion") finArmado=false;
   /* una sesión que se está armando no se entrena sin pasar por «Entrenar»: si llegara
      a la pantalla de entrenamiento, nada de lo anotado se guardaría */
   if(vista==="sesion"&&sesion&&sesion.armando) vista="zonas";
-  if(vista!=="historial"&&vista!=="rutinas"&&vista!=="biblioteca"){ modoEdicion=false; baseArmada=null; rutArmada=null; ejArmado=null }
+  if(vista!=="historial"&&vista!=="rutinas"&&vista!=="biblioteca") modoEdicion=false;
+  if(confirma&&(confirma.vista!==vista||finArmado||reordenar)) confirma=null;   // otra pantalla: la pregunta ya no vale
   if(vista!=="biblioteca"&&nuevoEj) nuevoEj=null;
   barra.hidden = true; bin.innerHTML="";
 
@@ -515,16 +537,18 @@ function render(){
   else if(vista==="sesion"){ tit.textContent=sesion.nombre;
     sub.textContent=reordenar?"Cambiando el orden":(sesion.sub||fechaLarga(sesion.fecha)); vSesion(app,bin); barra.hidden=false }
   else if(vista==="historial"){ tit.textContent="Historial";
-    sub.textContent=modoEdicion?"Modificando: puedes borrar":historial.length+" sesiones"; vHistorial(app) }
+    sub.textContent=modoEdicion?"Modificando: puedes borrar":pl(historial.length,"sesión","sesiones"); vHistorial(app) }
   else if(vista==="progreso"){ tit.textContent="Progresión"; sub.textContent="Peso máximo por sesión"; vProgreso(app) }
   else if(vista==="detalle"){ tit.textContent=fechaLarga(detalle.fecha); sub.textContent=detalle.nombre; vDetalle(app) }
   else if(vista==="biblioteca"){ tit.textContent="Biblioteca";
     sub.textContent=sesion?"Agregar a "+sesion.nombre:cuentaBiblioteca()+" ejercicios";
     vBiblioteca(app,bin); barra.hidden=false }
   else if(vista==="rutinas"){ tit.textContent="Mis rutinas";
-    sub.textContent=modoEdicion?"Modificando: puedes borrar":rutinasPropias.length+" guardadas"; vRutinas(app) }
+    sub.textContent=modoEdicion?"Modificando: puedes borrar":pl(rutinasPropias.length,"guardada","guardadas"); vRutinas(app) }
   else if(vista==="zonas"){ tit.textContent="Crear rutina";
     sub.textContent=zonasSel.size?[...zonasSel].join(", "):"Elige qué vas a trabajar"; vZonas(app,bin); barra.hidden=false }
+  if(confirma){ pintarConfirma(bin); barra.hidden=false }
+  document.body.classList.toggle("con-conf",!!confirma);
   const clave=vista+(sesion?sesion.id:"")+(detalle?detalle.id:"");
   if(clave!==claveVista){ claveVista=clave; window.scrollTo(0,0) } else window.scrollTo(0,y);
   centrarFiguras();
@@ -550,29 +574,26 @@ function vRutinas(app){
       <div class="reord" style="height:auto;padding:10px 13px 10px 4px;align-items:center;flex-wrap:wrap">
         <span class="grip" role="button" tabindex="0" aria-label="Mover ${esc(r.nombre)}"><i></i><i></i><i></i></span>
         <span class="nm" style="flex:1 1 ${modoEdicion?"36%":"55%"}">${esc(r.nombre)}
-          <em>${r.ejercicios.length} ejercicios${r.ejercicios.length?" · "+esc(r.ejercicios.map(e=>e.n).slice(0,2).join(", "))+(r.ejercicios.length>2?"…":""):""}</em></span>
+          <em>${pl(r.ejercicios.length,"ejercicio","ejercicios")}${r.ejercicios.length?" · "+esc(r.ejercicios.map(e=>e.n).slice(0,2).join(", "))+(r.ejercicios.length>2?"…":""):""}</em></span>
         <button class="mvx acc" data-editarRut="${esc(r.id)}">Modificar</button>
-        ${modoEdicion?`<button class="mvx${rutArmada===r.id?" peligro":""}" data-borrarRut="${esc(r.id)}"
-          >${rutArmada===r.id?"¿Seguro?":"Borrar"}</button>`:""}
+        ${modoEdicion?`<button class="mvx${armado("rut:"+r.id)?" peligro":""}" data-borrarRut="${esc(r.id)}">Borrar</button>`:""}
       </div>`).join("")+`</div>`).join("")
     :`<div class="vacio" style="margin-top:14px"><strong>Sin rutinas propias</strong>
        Crea una desde Inicio con «+ Crear rutina», o copia una base de abajo para modificarla.</div>`)
     +`<div class="sec-lbl">Rutinas base${basesVisibles().length?" · copiar para tener tu versión":""}</div>`
     +basesVisibles().map(k=>`
       <div class="reord" style="height:auto;padding:12px 13px;align-items:center;flex-wrap:wrap">
-        <span class="nm" style="flex:1 1 55%">${esc(RUTINAS[k].nombre)}<em>${RUTINAS[k].ejercicios.length} ejercicios · ${esc(RUTINAS[k].sub)}</em></span>
+        <span class="nm" style="flex:1 1 55%">${esc(RUTINAS[k].nombre)}<em>${pl(RUTINAS[k].ejercicios.length,"ejercicio","ejercicios")} · ${esc(RUTINAS[k].sub)}</em></span>
         <button class="mvx acc" data-copiarRut="${k}">Copiar</button>
-        ${modoEdicion?`<button class="mvx${baseArmada===k?" peligro":""}" data-ocultarbase="${k}"
-          >${baseArmada===k?"¿Seguro?":"Borrar"}</button>`:""}
+        ${modoEdicion?`<button class="mvx${armado("base:"+k)?" peligro":""}" data-ocultarbase="${k}">Borrar</button>`:""}
       </div>`).join("")
     +(basesVisibles().length?"":`<div class="vacio" style="margin-top:4px">Sacaste todas las rutinas base de la lista.</div>`)
-    +(basesOcultas.length?`<p class="aviso"><button id="restaurarBases"
-        style="background:none;border:1px solid var(--line);border-radius:var(--r2);padding:8px 16px;color:var(--muted)"
+    +(basesOcultas.length?`<p class="aviso"><button id="restaurarBases" class="mini"
         >Restaurar ${basesOcultas.length} rutina${basesOcultas.length===1?"":"s"} base</button></p>`
       :`<p class="aviso">Copiar crea una versión tuya que sí puedes cambiar. La base en sí nunca se modifica.</p>`)
     +`<div class="sec-lbl">Sesiones guardadas</div>
       <div class="reord" style="height:auto;padding:12px 13px;align-items:center">
-        <span class="nm">Historial<em>${historial.length} sesión${historial.length===1?"":"es"} registrada${historial.length===1?"":"s"}</em></span>
+        <span class="nm">Historial<em>${pl(historial.length,"sesión registrada","sesiones registradas")}</em></span>
         <button class="mvx acc" id="irSesiones">Ver y borrar</button>
       </div>`;
   gruposRut.forEach((g,gi)=>montarArrastre("ror"+gi,g.items,aplicarOrdenZonas));
@@ -592,9 +613,8 @@ function vInicio(app){
         <h2 style="font-size:21px">Continuar ${esc(c.nombre)}</h2>
         <p>${hechasC} serie${hechasC===1?"":"s"} marcada${hechasC===1?"":"s"} · ${c.fecha===hoyISO()?"hoy":fechaLarga(c.fecha)}${
           c.cortes?" · se cerró sola "+c.cortes+(c.cortes===1?" vez":" veces"):""}</p></button></div>
-      <p class="aviso" style="margin:16px 0 0"><button id="descartarCurso" class="descartar${descArmado?" peligro":""}"
-        aria-label="${descArmado?"Confirmar: descartar "+esc(c.nombre)+" sin guardarla":"Descartar la sesión sin terminar"}"
-        >${descArmado?"¿Descartarla? Toca otra vez":"Descartar"}</button></p>`:""}
+      <p class="aviso" style="margin:16px 0 0"><button id="descartarCurso" class="descartar${armado("desc")?" peligro":""}"
+        aria-label="Descartar la sesión sin terminar">Descartar</button></p>`:""}
     <div class="pick" style="margin-top:14px">
       <button class="pick-card" id="crearRutina" style="padding:15px"><h2 style="font-size:20px">+ Crear rutina</h2>
         <p>Elige por zona del cuerpo. Después la guardas o entrenas directo</p></button>
@@ -602,11 +622,11 @@ function vInicio(app){
     ${porZona(todasLasRutinas()).map(g=>`<div class="sec-lbl">${esc(g.zona)}</div>
       <div class="pick">${g.items.map(r=>`<button class="pick-card${r.base?" alt":""}" data-ir="${esc(r.clave)}">
         <h2 style="font-size:${r.base?19:21}px">${esc(r.nombre)}</h2>
-        <p>${r.ejercicios.length} ejercicios${r.base?" · "+esc(r.sub):""}</p></button>`).join("")}</div>`).join("")}
+        <p>${pl(r.ejercicios.length,"ejercicio","ejercicios")}${r.base?" · "+esc(r.sub):""}</p></button>`).join("")}</div>`).join("")}
     <div class="sec-lbl">Registro</div>
     ${historial.length?`
       <div class="pick" style="grid-template-columns:1fr 1fr">
-        <button class="pick-card alt" data-ir="historial" style="padding:13px 14px"><h2 style="font-size:18px">Historial</h2><p>${historial.length} sesiones · última ${fechaCorta(u.fecha)}</p></button>
+        <button class="pick-card alt" data-ir="historial" style="padding:13px 14px"><h2 style="font-size:18px">Historial</h2><p>${pl(historial.length,"sesión","sesiones")} · última ${fechaCorta(u.fecha)}</p></button>
         <button class="pick-card alt" data-ir="progreso" style="padding:13px 14px"><h2 style="font-size:18px">Progresión</h2><p>Peso por ejercicio</p></button>
       </div>
       `
@@ -618,11 +638,11 @@ function vInicio(app){
         <h2 style="font-size:18px">Biblioteca</h2>
         <p>${cuentaBiblioteca()} ejercicios por sector, con su tip y tu último peso</p></button>
     </div>
-    <p class="aviso">Unidad por defecto: <button id="uni" style="background:none;border:1px solid var(--line);border-radius:var(--r2);padding:3px 10px;font-weight:600">${unidad}</button><br>
+    <p class="aviso">Unidad por defecto: <button id="uni" class="mini acc">${unidad}</button><br>
     Cada serie se puede cambiar por separado. Esta es la unidad de las series nuevas y la que usa la progresión.</p>
     ${cortesTotal()?`<p class="aviso" style="margin-top:10px">La app se cerró sola <b style="color:var(--accent)">${cortesTotal()}</b> ${
       cortesTotal()===1?"vez":"veces"} a mitad de una sesión.
-      <button id="resetCortes" style="background:none;border:1px solid var(--line);border-radius:var(--r2);padding:3px 10px;color:var(--muted);margin-left:6px">Reiniciar</button></p>`:""}`;
+      <button id="resetCortes" class="mini" style="margin-left:6px">Reiniciar</button></p>`:""}`;
 }
 
 function vSesion(app,bin){
@@ -632,7 +652,7 @@ function vSesion(app,bin){
       const h=(e.sets||[]).filter(hechoSet).length;
       return `<div class="reord" data-ri="${i}">
         <span class="grip" role="button" tabindex="0" aria-label="Arrastrar ${esc(e.n)}"><i></i><i></i><i></i></span>
-        <span class="nm">${esc(e.n)}<em>${e.sets.length} series${h?" · "+h+" hecha"+(h>1?"s":""):""}</em></span>
+        <span class="nm">${esc(e.n)}<em>${pl(e.sets.length,"serie","series")}${h?" · "+h+" hecha"+(h>1?"s":""):""}</em></span>
       </div>`}).join("")+`</div>`;
     bin.innerHTML=`<button class="btn" id="finOrden">Listo</button>`;
     montarArrastre("ro",sesion.ejercicios);
@@ -649,7 +669,11 @@ function vSesion(app,bin){
     +(edit&&!sesion.ejercicios.length
       ?`<div class="vacio"><strong>Sin ejercicios todavía</strong>Puedes guardarla solo con el nombre y agregarlos después, o agregarlos ahora con el botón de abajo.</div>`:"")
     +sesion.ejercicios.map((e,i)=>tarjetaEj(e,i)).join("")
-    +`<button class="pick-card alt" id="addEj" style="margin-top:4px;padding:13px 14px;text-align:center"><h2 style="font-size:17px">+ Agregar ejercicio</h2></button>`
+    /* ⇅ va aquí abajo, al alcance del pulgar, y no en la cabecera */
+    +(!edit&&sesion.ejercicios.length>1
+      ?`<div class="dos"><button class="pick-card alt" id="addEj"><h2 style="font-size:17px">+ Ejercicio</h2></button>
+         <button class="pick-card alt" id="ordenar" aria-label="Cambiar el orden de los ejercicios"><h2 style="font-size:17px">⇅ Orden</h2></button></div>`
+      :`<button class="pick-card alt" id="addEj" style="margin-top:4px;padding:13px 14px;text-align:center"><h2 style="font-size:17px">+ Agregar ejercicio</h2></button>`)
     +(!edit&&sesion.rutina==="libre"
       ?`<button class="pick-card alt" id="guardarRut" style="margin-top:7px;padding:13px 14px;text-align:center"><h2 style="font-size:17px">Guardar como rutina</h2></button>`
       :"")
@@ -662,7 +686,7 @@ function vSesion(app,bin){
       <h3 style="font-size:17px">Nombre de la rutina</h3>
       <div style="display:flex;gap:7px;margin-top:9px">
         <input id="rutN" value="${esc(nombreSugerido())}" autocomplete="off"
-          style="flex:1;min-width:0;background:var(--surf2);border:1px solid var(--line);border-radius:var(--r2);color:var(--fg);padding:11px;font-family:var(--f-body);font-size:15px">
+          style="flex:1;min-width:0;background:var(--surf2);border:1px solid var(--line);border-radius:var(--r2);color:var(--fg);padding:11px;font-family:var(--f-body);font-size:16px">
         <button class="btn" id="rutOk" style="flex:0 0 auto;padding:11px 16px;font-size:17px">Guardar</button></div>
       <p style="font-size:12px;color:var(--muted);margin:9px 0 0;line-height:1.45">Guarda los ${sesion.ejercicios.length} ejercicios en el orden actual con su número de series. No guarda pesos ni repeticiones.</p>
      </div>`:"");
@@ -755,9 +779,9 @@ function tarjetaEj(e,i){
     </div>
     <div class="ej-cuerpo"><div class="serie-btns" style="padding-top:0;padding-bottom:11px">
       <button data-menos="${i}" ${e.sets.length<=1?"disabled":""}>− Serie</button>
-      <span style="flex:1;text-align:center;font-family:var(--f-disp);font-size:17px;align-self:center">${e.sets.length} series</span>
+      <span style="flex:1;text-align:center;font-family:var(--f-disp);font-size:17px;align-self:center">${pl(e.sets.length,"serie","series")}</span>
       <button data-mas="${i}" ${e.sets.length>=10?"disabled":""}>+ Serie</button>
-      <button data-quita="${i}" style="flex:0 0 auto;padding:9px 13px">Quitar</button>
+      <button data-quita="${i}" style="flex:0 0 auto;padding:0 13px">Quitar</button>
     </div></div></div>`;
   const hechas=(e.sets||[]).filter(hechoSet).length, total=e.sets.length, listo=hechas>0&&hechas>=total;
   const prev=ultimaVez(e.n,sesion.id);
@@ -775,14 +799,13 @@ function tarjetaEj(e,i){
     </div>
     ${e.abierto?`<div class="ej-cuerpo">
       <p class="ej-tip">${esc(tip(e.n))}</p>
-      <div class="prev-cab"><i></i><b style="width:${e.c.length*36+(e.c.length-1)*3}px">Antes</b><i style="width:26px"></i><span>Esta vez</span></div>
+      <div class="prev-cab"><i></i><b style="width:calc(var(--pw) * ${e.c.length} + ${(e.c.length-1)*3}px)">Antes</b><i style="width:44px"></i><span>${
+        e.c.map(c=>`<em>${c==="peso"?uniEj(e):etiqueta(c)}</em>`).join("")}</span><i style="width:48px"></i></div>
       ${e.sets.map((s,j)=>filaSerie(e,s,i,j)).join("")}
       <div class="serie-btns">
-        <button data-menos="${i}" class="${menosArmado===i?"peligro":""}" ${e.sets.length<=1?"disabled":""}>${
-          menosArmado===i?"¿Borrar la serie "+e.sets.length+"?":"− Serie"}</button>
+        <button data-menos="${i}" class="${armado("menos:"+i)?"peligro":""}" ${e.sets.length<=1?"disabled":""}>− Serie</button>
         <button data-mas="${i}" ${e.sets.length>=10?"disabled":""}>+ Serie</button>
-        <button data-quitaSes="${i}" class="${quitarArmado===i?"peligro":""}" style="flex:0 0 auto;padding:9px 13px">${
-          quitarArmado===i?"¿Seguro?":"Quitar"}</button>
+        <button data-quitaSes="${i}" class="${armado("quita:"+i)?"peligro":""}" style="flex:0 0 auto;padding:0 13px">Quitar</button>
       </div>
       <textarea class="nota-ej" rows="1" data-nota="${i}" placeholder="Nota (opcional)">${esc(e.nota||"")}</textarea>
     </div>`:""}
@@ -808,11 +831,12 @@ function filaSerie(e,s,i,j){
       return `<button class="cop" data-copia="${i}|${j}" ${lleno&&!bloq&&!s.ok?"":"disabled"}
         aria-label="Repetir la serie ${j} de esta sesión">↑</button>`})()
       :`<span class="cop-hueco" aria-hidden="true"></span>`}
-    <div class="ahora">${e.c.map(c=>`<div class="campo">
+    <div class="ahora">${e.c.map(c=>{const otra=c==="peso"&&uniDe(s)!==uniEj(e);
+      return `<div class="campo${otra?" otra":""}">
       <input type="text" inputmode="decimal" autocomplete="off" id="c-${i}-${j}-${c}" ${bloq?"disabled":""}
-        data-in="${i}|${j}|${c}" value="${s[c]??""}" placeholder="–" aria-label="${c==="peso"?"peso":etiq(c)}">
-      <span>${c==="peso"?uniDe(s):etiq(c)}</span></div>`).join("")}</div>
-    <button class="tick${!s.ok&&j>0&&!e.sets[j-1].ok?" bloq":""}" data-ok="${i}|${j}"
+        data-in="${i}|${j}|${c}" value="${s[c]??""}" placeholder="–" aria-label="${c==="peso"?"peso en "+uniDe(s):etiq(c)}, serie ${j+1}">
+      ${otra?`<span>${uniDe(s)}</span>`:""}</div>`}).join("")}</div>
+    <button class="tick${!s.ok&&j>0&&!e.sets[j-1].ok?" bloq":""}${armado("tick:"+i+"|"+j)?" peligro":""}" data-ok="${i}|${j}"
       aria-label="Marcar serie ${j+1}">✓</button>
   </div>`;
 }
@@ -837,13 +861,13 @@ function vHistorial(app){
   app.innerHTML=botonExportar()+`<div class="sec-lbl">Sesiones${modoEdicion?" · toca Borrar para eliminar":""}</div>`+historial.map(s=>{
     const n=(s.ejercicios||[]).reduce((a,e)=>a+(e.sets||[]).filter(hechoSet).length,0);
     const top=(s.ejercicios||[]).filter(e=>(e.sets||[]).some(hechoSet)).map(e=>e.n).slice(0,3).join(" · ");
-    const arm=sesArmada===s.id;
+    const arm=armado("ses:"+s.id);
     return `<div class="hist-fila">
       <button class="hist" data-ver="${esc(s.id)}">
         <div class="hist-f num">${fechaCorta(s.fecha)}</div>
-        <div class="hist-d"><strong>${esc(s.nombre)}</strong><em>${n} serie${n===1?"":"s"}${top?" · "+esc(top):""}</em></div></button>
+        <div class="hist-d"><strong>${esc(s.nombre)}</strong><em>${pl(n,"serie","series")}${top?" · "+esc(top):""}</em></div></button>
       ${modoEdicion?`<button class="hist-x${arm?" peligro":""}" data-borrarses="${esc(s.id)}"
-        aria-label="Borrar la sesión ${esc(s.nombre)} del ${fechaCorta(s.fecha)}">${arm?"¿Seguro?":"Borrar"}</button>`:""}
+        aria-label="Borrar la sesión ${esc(s.nombre)} del ${fechaCorta(s.fecha)}">Borrar</button>`:""}
     </div>`;
   }).join("");
 }
@@ -855,28 +879,26 @@ function vDetalle(app){
     <table><thead><tr><th>Ejercicio</th><th style="text-align:right">Series</th></tr></thead><tbody>
     ${(s.ejercicios||[]).map((e,k)=>{ if(!(e.sets||[]).some(hechoSet)) return "";
       const hs=e.sets.filter(hechoSet), cp=hs.filter(x=>x.peso!=null&&x.peso!=="");
-      const us=[...new Set(cp.map(uniDe))], arm=uniHistArmada===k;
+      const us=[...new Set(cp.map(uniDe))], arm=armado("uni:"+k);
       // corregir la unidad si quedó mal anotada: cambia la etiqueta, no el número
       const bt=us.length===1?`<button class="uni-ej uni-hist${arm?" peligro":""}" data-unihist="${k}"
-        aria-label="${arm?"Confirmar: "+esc(e.n)+" pasa a "+(us[0]==="kg"?"lb":"kg"):"Corregir unidad de "+esc(e.n)+": "+us[0]}">${
-        arm?"¿Era "+(us[0]==="kg"?"lb":"kg")+"?":us[0]}</button>`:"";
+        aria-label="Corregir unidad de ${esc(e.n)}: ${us[0]}">${us[0]}</button>`:"";
       return `<tr><td>${esc(e.n)}${e.nota?`<br><span style="color:var(--muted);font-size:11.5px">${esc(e.nota)}</span>`:""}</td>
       <td class="r num">${esc(resumenSets(hs))}${bt?"<br>"+bt:""}</td></tr>`}).join("")}
     </tbody></table>
     ${(s.ejercicios||[]).some(e=>(e.sets||[]).some(x=>x.ok&&x.peso!=null&&x.peso!==""))?
-      `<p class="aviso" style="margin-top:8px">Si un peso quedó con la unidad equivocada, toca su unidad dos veces para corregirla. Cambia solo la etiqueta, no el número.</p>`:""}
+      `<p class="aviso" style="margin-top:8px">Si un peso quedó con la unidad equivocada, toca su unidad para corregirla. Cambia solo la etiqueta, no el número.</p>`:""}
     ${panelRut?`<div class="prog" style="margin-top:12px">
       <h3 style="font-size:17px">Guardar como rutina</h3>
       <div style="display:flex;gap:7px;margin-top:9px">
         <input id="rutN" value="${esc(s.nombre)}" autocomplete="off" enterkeyhint="done"
-          style="flex:1;min-width:0;background:var(--surf2);border:1px solid var(--line);border-radius:var(--r2);color:var(--fg);padding:11px;font-family:var(--f-body);font-size:15px">
+          style="flex:1;min-width:0;background:var(--surf2);border:1px solid var(--line);border-radius:var(--r2);color:var(--fg);padding:11px;font-family:var(--f-body);font-size:16px">
         <button class="btn" id="rutOk" style="flex:0 0 auto;padding:11px 16px;font-size:17px">Guardar</button></div>
       <p style="font-size:12px;color:var(--muted);margin:9px 0 0;line-height:1.45">Quedará en tus rutinas con ${hechos.length} ejercicio${hechos.length===1?"":"s"} y las series que marcaste.</p>
      </div>`:""}
     <p class="aviso" style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
-      ${hechos.length?`<button id="guardarRut" style="background:none;border:1px solid var(--${panelRut?"accent":"line"});border-radius:var(--r2);padding:8px 16px;color:var(--${panelRut?"accent":"fg"})">${panelRut?"Cancelar":"Guardar como rutina"}</button>`:""}
-      <button id="borrar" class="descartar${borrarDetArmado?" peligro":""}" style="border-radius:var(--r2);padding:8px 16px"
-        aria-label="${borrarDetArmado?"Confirmar: borrar esta sesión":"Borrar esta sesión"}">${borrarDetArmado?"¿Seguro? Toca otra vez":"Borrar esta sesión"}</button></p>`;
+      ${hechos.length?`<button id="guardarRut" class="mini acc" style="${panelRut?"border-color:var(--accent);color:var(--accent)":""}">${panelRut?"Cancelar":"Guardar como rutina"}</button>`:""}
+      <button id="borrar" class="descartar${armado("det")?" peligro":""}">Borrar esta sesión</button></p>`;
 }
 
 function vProgreso(app){
@@ -1024,7 +1046,7 @@ function vZonas(app,bin){
     <div class="chips" style="margin:4px 0 0">
       ${SECTORES.map(z=>`<button class="chip ${zonasSel.has(z)?"on":""}" data-zona="${esc(z)}">${esc(z)}</button>`).join("")}
     </div>
-    ${sel.length?`<div class="sec-lbl">${reco.length} ejercicios para ${esc(sel.join(", "))}</div>`
+    ${sel.length?`<div class="sec-lbl">${pl(reco.length,"ejercicio","ejercicios")} para ${esc(sel.join(", "))}</div>`
       +reco.map(([n,c,m])=>`<button class="ej" style="display:flex;align-items:center;gap:11px;width:100%;padding:10px 13px;text-align:left;margin-bottom:7px;${usados.has(n)?"opacity:.5":""}"
         data-add="${esc(n)}">${figura(n)}
         <span style="flex:1;min-width:0;font-size:14.5px;font-weight:500">${esc(n)}
@@ -1036,7 +1058,7 @@ function vZonas(app,bin){
     ${enSesion?`<div class="sec-lbl">Elegidos · ${enSesion} ejercicio${enSesion===1?"":"s"}</div>`
       +sesion.ejercicios.map((e,i)=>`<div class="reord" style="height:auto;padding:9px 11px 9px 7px;align-items:center">
         ${figura(e.n)}
-        <span class="nm">${esc(e.n)}<em>${e.sets.length} series · ${esc(sectorDe(e.n)||"Ejercicio propio")}</em></span>
+        <span class="nm">${esc(e.n)}<em>${pl(e.sets.length,"serie","series")} · ${esc(sectorDe(e.n)||"Ejercicio propio")}</em></span>
         <button class="saca" data-saca="${i}" aria-label="Sacar ${esc(e.n)}">×</button>
       </div>`).join("")
       :""}
@@ -1044,7 +1066,7 @@ function vZonas(app,bin){
       <h3 style="font-size:17px">Nombre de la rutina</h3>
       <div style="display:flex;gap:7px;margin-top:9px">
         <input id="rutN" value="${esc(nombreSugerido())}" autocomplete="off" enterkeyhint="done"
-          style="flex:1;min-width:0;background:var(--surf2);border:1px solid var(--line);border-radius:var(--r2);color:var(--fg);padding:11px;font-family:var(--f-body);font-size:15px">
+          style="flex:1;min-width:0;background:var(--surf2);border:1px solid var(--line);border-radius:var(--r2);color:var(--fg);padding:11px;font-family:var(--f-body);font-size:16px">
         <button class="btn" id="rutOk" style="flex:0 0 auto;padding:11px 16px;font-size:17px">Guardar</button></div>
       <p style="font-size:12px;color:var(--muted);margin:9px 0 0;line-height:1.45">${enSesion
         ?"Guarda estos "+enSesion+" ejercicios como rutina para repetirla cuando quieras."
@@ -1077,7 +1099,7 @@ function vBiblioteca(app,bin){
   const hay=new Set(BIBLIOTECA.flatMap(([,ls])=>ls.map(([,,m])=>m)));
   app.innerHTML=`<div style="height:12px"></div>
     <input id="busca" placeholder="Buscar ejercicio" value="${esc(busqueda)}" autocomplete="off"
-      style="width:100%;background:var(--surf2);border:1px solid var(--line);border-radius:var(--r2);color:var(--fg);padding:12px 13px;font-family:var(--f-body);font-size:15px">
+      style="width:100%;background:var(--surf2);border:1px solid var(--line);border-radius:var(--r2);color:var(--fg);padding:12px 13px;font-family:var(--f-body);font-size:16px">
     <div class="chips">
       <button class="chip ${filtroSector?"":"on"}" data-sector="">Todo</button>
       ${SECTORES.filter(s=>hay.has(s)).map(s=>`<button class="chip ${filtroSector===s?"on":""}" data-sector="${esc(s)}">${esc(s)}</button>`).join("")}
@@ -1085,7 +1107,7 @@ function vBiblioteca(app,bin){
     ${nuevoEj?`<div class="prog" style="margin-top:8px">
       <h3 style="font-size:17px">Nuevo ejercicio</h3>
       <input id="nuevoNom" value="${esc(nuevoEj.n)}" placeholder="Nombre del ejercicio" autocomplete="off"
-        style="width:100%;margin-top:9px;background:var(--surf2);border:1px solid var(--line);border-radius:var(--r2);color:var(--fg);padding:11px 12px;font-family:var(--f-body);font-size:15px">
+        style="width:100%;margin-top:9px;background:var(--surf2);border:1px solid var(--line);border-radius:var(--r2);color:var(--fg);padding:11px 12px;font-family:var(--f-body);font-size:16px">
       <p style="font-size:12px;color:var(--muted);margin:11px 0 7px">¿Qué parte del cuerpo trabaja?</p>
       <div class="chips" style="margin:0">
         ${SECTORES.map(s=>`<button class="chip ${nuevoEj.m===s?"on":""}" data-nsector="${esc(s)}">${esc(s)}</button>`).join("")}
@@ -1099,10 +1121,10 @@ function vBiblioteca(app,bin){
       </div>
       <div style="display:flex;gap:7px;margin-top:12px">
         <button class="btn" id="guardarEj" style="flex:1;padding:11px;font-size:17px">Guardar${mirando?"":" y agregar"}</button>
-        <button id="cancelarEj" style="flex:0 0 auto;background:none;border:1px solid var(--line);border-radius:var(--r2);padding:11px 15px;color:var(--muted)">Cancelar</button>
+        <button id="cancelarEj" class="mini" style="flex:0 0 auto">Cancelar</button>
       </div></div>`
     :`<div style="display:flex;gap:7px;margin-top:8px">
-      <button class="chip crea" id="nuevoEjercicio" style="flex:1;text-align:center;padding:11px"
+      <button class="chip crea" id="nuevoEjercicio" style="flex:1;text-align:center"
         >＋ Nuevo ejercicio${q&&!exacto?` «${esc(busqueda.trim())}»`:""}</button>
      </div>`}
     ${filtrados.length?filtrados.map(([cat,ls])=>`<div class="sec-lbl">${esc(cat)}</div>`+
@@ -1116,7 +1138,7 @@ function vBiblioteca(app,bin){
           ${mirando?`<span style="display:block;font-size:11.5px;color:var(--muted);font-weight:400;margin-top:3px">${
             u?`Última vez <b style="color:var(--fg)">${esc(resumenSets(u.sets))}</b> · ${fechaCorta(u.fecha)}`:esc(tip(n))}</span>`:""}</span>
         ${mirando?(modoEdicion&&misEjercicios.some(x=>x.n===n)
-            ?`<button class="mvx${ejArmado===n?" peligro":""}" data-borrarej="${esc(n)}">${ejArmado===n?"¿Seguro?":"Borrar"}</button>`:"")
+            ?`<button class="mvx${armado("ej:"+n)?" peligro":""}" data-borrarej="${esc(n)}">Borrar</button>`:"")
           :`<span style="font-family:var(--f-disp);font-size:22px;color:var(--accent);flex:none">${usados.has(n)?"✓":"+"}</span>`}
         </${mirando?"div":"button"}>`}).join("")).join("")
       :`<div class="vacio" style="margin-top:14px"><strong>Sin resultados</strong>${
@@ -1146,15 +1168,14 @@ async function terminar(){
   avisar("Sesión guardada");
 }
 
-/* empezar una sesión nueva descarta la que quedó a medias: avisa antes de hacerlo */
-let arranqueArmado=null;
-function chocaConCurso(k){
+/* empezar una sesión nueva descarta la que quedó a medias: pregunta antes de hacerlo.
+   Si hay choque, «seguir» corre solo después de confirmar */
+function chocaConCurso(k,nombre,seguir){
   const c=leerCurso();
   if(!c||(sesion&&c.id===sesion.id)) return false;
-  if(arranqueArmado===k){ arranqueArmado=null; return false }
-  arranqueArmado=k;
-  avisar("Tienes «"+c.nombre+"» a medio hacer. Toca otra vez para empezar esta y descartarla");
-  setTimeout(()=>{ if(arranqueArmado===k) arranqueArmado=null },6000);
+  const n=c.ejercicios.reduce((a,e)=>a+(e.sets||[]).filter(hechoSet).length,0);
+  confirmar("choque:"+k,{texto:`Tienes <b>${esc(c.nombre)}</b> a medio hacer${n?" ("+pl(n,"serie marcada","series marcadas")+")":""}. Empezar ${esc(nombre)} la descarta.`,
+    si:"Descartar y empezar",no:"Cancelar"},seguir);
   return true;
 }
 
@@ -1176,7 +1197,7 @@ function armarRespaldo(){
     sesiones:copia(historial),
     rutinasPropias:copia(rutinasPropias),
     ejerciciosPropios:copia(misEjercicios),
-    configuracion:{unidad:unidad,basesOcultas:copia(basesOcultas),cortes:cortesTotal()},
+    configuracion:{unidad:unidad,basesOcultas:copia(basesOcultas),cortes:cortesTotal(),tema:lsTema()||"dark"},
     sesionEnCurso:copia(leerCurso()),
     rutinasBase:BASES.concat("libre").map(k=>({id:k,nombre:RUTINAS[k].nombre,sub:RUTINAS[k].sub,oculta:basesOcultas.includes(k)})),
     leyenda:{
@@ -1261,9 +1282,10 @@ async function importarRespaldo(archivo){
 }
 
 /* ---------- navegación hacia atrás ---------- */
-const puedeVolver=()=>!(vista==="inicio"&&!reordenar);
+const puedeVolver=()=>!(vista==="inicio"&&!reordenar&&!confirma);
 function irAtras(){
   if(!puedeVolver()) return false;
+  if(confirma){ const c=confirma; confirma=null; render(); if(c.alNo) c.alNo(); return true}   // atrás = Cancelar
   if(reordenar){reordenar=false;render();return true}
   if(vista==="rutinas"){vista="inicio";render();return true}
   if(vista==="zonas"){ if(panelRut){panelRut=false;render();return true} sesion=null;vista="inicio";render();return true}
@@ -1322,18 +1344,24 @@ document.addEventListener("pointerdown",ev=>{
 
 document.addEventListener("click",ev=>{
   if(!ev.target||!ev.target.closest) return;
-  const t=ev.target.closest("[data-ir],[data-abrir],[data-ok],[data-ver],[data-usar],[data-uniej],[data-unihist],[data-copia],[data-borrarses],[data-saca],[data-mas],[data-menos],[data-add],[data-quita],[data-quitaSes],[data-sector],[data-nsector],[data-ntipo],[data-borrarej],[data-borrarRut],[data-editarRut],[data-copiarRut],[data-ocultarbase],[data-crear],[data-zona],#cancelar,#terminar,#addEj,#atras,#tema,#uni,#borrar,#volverSes,#ordenar,#finOrden,#guardarRut,#rutOk,#guardarCambios,#actualizarRut,#verRutinas,#crearRutina,#retomar,#restaurarBases,#irSesiones,#nuevoEjercicio,#guardarEj,#cancelarEj,#descartarCurso,#resetCortes,#exportar,#importar,#finSin,#finMarcar,#finVolver");
+  const t=ev.target.closest("[data-ir],[data-abrir],[data-ok],[data-ver],[data-usar],[data-uniej],[data-unihist],[data-copia],[data-borrarses],[data-saca],[data-mas],[data-menos],[data-add],[data-quita],[data-quitaSes],[data-sector],[data-nsector],[data-ntipo],[data-borrarej],[data-borrarRut],[data-editarRut],[data-copiarRut],[data-ocultarbase],[data-crear],[data-zona],#cancelar,#terminar,#addEj,#atras,#tema,#uni,#borrar,#volverSes,#ordenar,#finOrden,#confSi,#confNo,#guardarRut,#rutOk,#guardarCambios,#actualizarRut,#verRutinas,#crearRutina,#retomar,#restaurarBases,#irSesiones,#nuevoEjercicio,#guardarEj,#cancelarEj,#descartarCurso,#resetCortes,#exportar,#importar,#finSin,#finMarcar,#finVolver");
   if(!t) return;
   // cualquier otro toque cancela las confirmaciones pendientes de la sesión
   if(finArmado&&!["terminar","finSin","finMarcar","finVolver"].includes(t.id)) finArmado=false;
-  if(!t.dataset.ok&&tickArmado) tickArmado=null;
-  if(t.id==="tema"){const r=document.documentElement;
-    const oscuro=r.getAttribute("data-theme")==="dark"||(!r.getAttribute("data-theme")&&matchMedia("(prefers-color-scheme:dark)").matches);
-    r.setAttribute("data-theme",oscuro?"light":"dark");return}
+  if(t.id==="confSi"){ const c=confirma; confirma=null; if(c) c.accion(); else render(); return}
+  if(t.id==="confNo"){ const c=confirma; confirma=null; render(); if(c&&c.alNo) c.alNo(); return}
+  const habia=confirma;
+  manejarClick(t);
+  // el toque fue a otra cosa: la pregunta se cancela (si nadie redibujó, se quita la franja)
+  if(habia&&confirma===habia){ confirma=null; render() }
+});
+function manejarClick(t){
+  if(t.id==="tema"){ const nuevo=document.documentElement.getAttribute("data-theme")==="light"?"dark":"light";
+    lsTema(nuevo); aplicarTema(nuevo); return}
   if(t.id==="uni"){unidad=unidad==="kg"?"lb":"kg";guardarUnidad();render();return}
   if(t.id==="verRutinas"){
     if(vista==="historial"||vista==="rutinas"||vista==="biblioteca"){   // modifica la pantalla abierta
-      modoEdicion=!modoEdicion; sesArmada=null; baseArmada=null; rutArmada=null; ejArmado=null; render();
+      modoEdicion=!modoEdicion; render();
       avisar(modoEdicion
         ?(vista==="historial"?"Puedes borrar sesiones"
           :vista==="rutinas"?"Puedes borrar rutinas":"Puedes borrar los ejercicios que agregaste")
@@ -1352,16 +1380,14 @@ document.addEventListener("click",ev=>{
     sesion=null; reordenar=false; vista="rutinas"; render(); return}
   if(t.id==="crearRutina"){abrirSesion("libre");return}
   if(t.id==="retomar"){const c=leerCurso(); if(!c) return;
-    sesion=c; reordenar=false; panelRut=false; quitarArmado=null; vista="sesion"; render();
+    sesion=c; reordenar=false; panelRut=false; vista="sesion"; render();
     avisar("Sesión recuperada"); return}
   if(t.id==="resetCortes"){lsCortes(0); render(); avisar("Contador reiniciado"); return}
-  if(t.id==="descartarCurso"){
-    if(!descArmado){ descArmado=true; render();             // primer toque: pide confirmación
-      clearTimeout(descArmado._t);
-      setTimeout(()=>{ if(descArmado){descArmado=false; if(vista==="inicio") render()} },5000);
-      return}
-    descArmado=false; borrarCurso();
-    render(); avisar("Sesión descartada"); return}
+  if(t.id==="descartarCurso"){const c=leerCurso(); if(!c) return;
+    const n=c.ejercicios.reduce((a,e)=>a+(e.sets||[]).filter(hechoSet).length,0);
+    confirmar("desc",{texto:`¿Descartar <b>${esc(c.nombre)}</b>?${n?" Se pierden "+pl(n,"serie marcada","series marcadas")+".":""} No se puede deshacer.`,
+      si:"Descartar",no:"Conservar"},()=>{ borrarCurso(); render(); avisar("Sesión descartada") });
+    return}
   if(t.id==="ordenar"){reordenar=!reordenar;render();return}
   if(t.id==="finOrden"){reordenar=false;render();return}
   if(t.id==="atras"){ irAtras(); return}
@@ -1370,11 +1396,12 @@ document.addEventListener("click",ev=>{
   if(t.id==="volverSes"){
     if(!sesion){ vista="inicio"; render(); return}            // la biblioteca abierta para mirar
     if(!sesion.ejercicios.length&&!sesion.editando){avisar("Agrega al menos un ejercicio");return}
-    if(!sesion.editando&&(sesion.armando||vista==="zonas")){                    // vas a entrenar lo recién armado
-      if(chocaConCurso("libre")) return;
-      borrarCurso(); delete sesion.armando;
-    }
-    vista="sesion"; render(); return}
+    const entrar=()=>{
+      if(!sesion.editando&&(sesion.armando||vista==="zonas")){ borrarCurso(); delete sesion.armando }   // vas a entrenar lo recién armado
+      vista="sesion"; render();
+    };
+    if(!sesion.editando&&(sesion.armando||vista==="zonas")&&chocaConCurso("libre","esta sesión libre",entrar)) return;
+    entrar(); return}
   if(t.dataset.add){ agregarEjercicio(t.dataset.add, buscarCampos(t.dataset.add)); render(); return}
   if(t.id==="nuevoEjercicio"){ nuevoEj={n:busqueda.trim(),m:"",t:"p"}; render();
     const el=document.getElementById("nuevoNom"); if(el&&!nuevoEj.n) el.focus(); return}
@@ -1395,46 +1422,39 @@ document.addEventListener("click",ev=>{
     if(conSesion){ agregarEjercicio(n,TIPO[misEjercicios[misEjercicios.length-1].t]||P); vista=sesion.armando?"zonas":"sesion" }
     render(); avisar(conSesion?n+" creado y agregado":n+" quedó en la biblioteca"); return}
   if(t.dataset.borrarej){ const n=t.dataset.borrarej;
-    if(ejArmado!==n){ ejArmado=n; render();
-      setTimeout(()=>{ if(ejArmado===n){ejArmado=null; if(vista==="biblioteca") render()} },4000);
-      return}
-    ejArmado=null;
-    misEjercicios=misEjercicios.filter(e=>e.n!==n); guardarConfig(); render();
-    avisar(n+" salió de la biblioteca"); return}
+    confirmar("ej:"+n,{texto:`¿Borrar <b>${esc(n)}</b> de la biblioteca? Tus sesiones con ese ejercicio no cambian.`,si:"Borrar"},()=>{
+      misEjercicios=misEjercicios.filter(e=>e.n!==n); guardarConfig(); render();
+      avisar(n+" salió de la biblioteca") });
+    return}
   if(t.dataset.ir){const k=t.dataset.ir;
     if(k==="historial"||k==="progreso"||k==="rutinas"||k==="biblioteca"){
       if(k==="biblioteca"){ sesion=null; busqueda=""; filtroSector="" }
       vista=k;
-    } else { if(chocaConCurso(k)) return; abrirSesion(k); return }
+    } else {
+      const nom=k.indexOf("c:")===0?((rutinasPropias.find(x=>x.id===k.slice(2))||{}).nombre||"esta rutina"):(RUTINAS[k]||{}).nombre;
+      if(chocaConCurso(k,"«"+esc(nom)+"»",()=>abrirSesion(k))) return;
+      abrirSesion(k); return }
     render();return}
-  if(t.dataset.borrarrut){const id=t.dataset.borrarrut;
-    if(rutArmada!==id){                                  // primer toque: pide confirmación
-      rutArmada=id; render();
-      setTimeout(()=>{ if(rutArmada===id){rutArmada=null; if(vista==="rutinas") render()} },4000);
-      return}
-    rutArmada=null;
-    borrarRutina(id).then(()=>{render();avisar("Rutina borrada")}); return}
+  if(t.dataset.borrarrut){const id=t.dataset.borrarrut, r=rutinasPropias.find(x=>x.id===id); if(!r) return;
+    confirmar("rut:"+id,{texto:`¿Borrar la rutina <b>${esc(r.nombre)}</b>? Tu historial no cambia.`,si:"Borrar"},()=>{
+      borrarRutina(id).then(()=>{render();avisar("Rutina borrada")}) });
+    return}
   if(t.dataset.ocultarbase){const k=t.dataset.ocultarbase;
-    if(baseArmada!==k){
-      baseArmada=k; render();
-      setTimeout(()=>{ if(baseArmada===k){baseArmada=null; if(vista==="rutinas") render()} },4000);
-      return}
-    baseArmada=null; ocultarBase(k); render();
-    avisar("«"+RUTINAS[k].nombre+"» fuera de la lista"); return}
+    confirmar("base:"+k,{texto:`¿Sacar <b>${esc(RUTINAS[k].nombre)}</b> de la lista? La rutina base no se borra y puedes restaurarla.`,si:"Sacar"},()=>{
+      ocultarBase(k); render(); avisar("«"+RUTINAS[k].nombre+"» fuera de la lista") });
+    return}
   if(t.id==="restaurarBases"){restaurarBases(); render(); avisar("Rutinas base restauradas"); return}
-  if(t.id==="irSesiones"){modoEdicion=true; sesArmada=null; vista="historial"; render(); return}
+  if(t.id==="irSesiones"){modoEdicion=true; vista="historial"; render(); return}
   if(t.dataset.editarrut){abrirEditor(t.dataset.editarrut); return}
   if(t.dataset.copiarrut){copiarRutina(t.dataset.copiarrut); return}
   if(t.id==="guardarCambios"){guardarCambios(); return}
   if(t.id==="actualizarRut"){actualizarRutinaDesdeSesion(); return}
-  if(t.dataset.quitases!=null&&t.dataset.quitases!==""){const i=+t.dataset.quitases;
-    if(quitarArmado!==i){                                  // primer toque: pide confirmación
-      quitarArmado=i; render();
-      clearTimeout(quitarArmado._t);
-      setTimeout(()=>{ if(quitarArmado===i){quitarArmado=null; if(vista==="sesion") render()} },4000);
-      return}
-    const [q]=sesion.ejercicios.splice(i,1); quitarArmado=null; render();
-    avisar(q.n+" quitado de esta sesión"); return}
+  if(t.dataset.quitases!=null&&t.dataset.quitases!==""){const i=+t.dataset.quitases, e=sesion.ejercicios[i]; if(!e) return;
+    const n=e.sets.filter(hechoSet).length;
+    confirmar("quita:"+i,{texto:`¿Quitar <b>${esc(e.n)}</b> de esta sesión?${n?" Se pierden "+pl(n,"serie marcada","series marcadas")+".":""}`,si:"Quitar"},()=>{
+      if(sesion.ejercicios[i]!==e) return;
+      sesion.ejercicios.splice(i,1); render(); avisar(e.n+" quitado de esta sesión") });
+    return}
   if(t.dataset.quita!=null&&t.dataset.quita!==""){const i=+t.dataset.quita;
     if(sesion.ejercicios.length<=1){avisar("La rutina necesita al menos un ejercicio");return}
     const [q]=sesion.ejercicios.splice(i,1); render(); avisar(q.n+" quitado"); return}
@@ -1456,30 +1476,27 @@ document.addEventListener("click",ev=>{
     panelRut=false;
     if(desdeMapa){ sesion=null; vista="inicio" }
     render(); return}
-  if(t.dataset.borrarses){const id=t.dataset.borrarses;
-    if(sesArmada!==id){                                  // primer toque: pide confirmación
-      sesArmada=id; render();
-      setTimeout(()=>{ if(sesArmada===id){sesArmada=null; if(vista==="historial") render()} },4000);
-      return}
-    sesArmada=null; borrarSesion(id);
-    if(detalle&&detalle.id===id) detalle=null;
-    render(); avisar("Sesión borrada"); return}
+  if(t.dataset.borrarses){const id=t.dataset.borrarses, s=historial.find(x=>x.id===id); if(!s) return;
+    confirmar("ses:"+id,{texto:`¿Borrar <b>${esc(s.nombre)}</b> del ${fechaLarga(s.fecha)}? No se puede deshacer.`,si:"Borrar"},()=>{
+      borrarSesion(id);
+      if(detalle&&detalle.id===id) detalle=null;
+      render(); avisar("Sesión borrada") });
+    return}
   if(t.dataset.ver){detalle=historial.find(s=>s.id===t.dataset.ver);
     if(detalle){panelRut=false; vista="detalle"; render()} return}
   if(t.dataset.unihist!=null&&t.dataset.unihist!==""&&detalle){const k=+t.dataset.unihist, e=(detalle.ejercicios||[])[k];
     if(!e) return;
-    if(uniHistArmada!==k){ uniHistArmada=k; render();
-      setTimeout(()=>{ if(uniHistArmada===k){uniHistArmada=null; if(vista==="detalle") render()} },4000); return}
-    uniHistArmada=null;
-    const cp=e.sets.filter(x=>x.ok&&x.peso!=null&&x.peso!==""), nueva=uniDe(cp[0])==="kg"?"lb":"kg";
-    cp.forEach(x=>{x.u=nueva});
-    lsGuardar(historial); render(); avisar(e.n+": corregido a "+nueva); return}
-  if(t.id==="borrar"){
-    if(!borrarDetArmado){ borrarDetArmado=true; render();     // primer toque: pide confirmación
-      const id=detalle.id;
-      setTimeout(()=>{ if(borrarDetArmado&&detalle&&detalle.id===id){borrarDetArmado=false; if(vista==="detalle") render()} },5000);
-      return}
-    borrarDetArmado=false; borrarSesion(detalle.id);detalle=null;vista="historial";render();avisar("Sesión borrada");return}
+    const cp=e.sets.filter(x=>x.ok&&x.peso!=null&&x.peso!==""); if(!cp.length) return;
+    const antes=uniDe(cp[0]), nueva=antes==="kg"?"lb":"kg";
+    confirmar("uni:"+k,{texto:`¿<b>${esc(e.n)}</b> era en ${nueva}? Cambia solo la etiqueta: ${esc(cp[0].peso)} ${antes} pasa a ${esc(cp[0].peso)} ${nueva}.`,
+      si:"Sí, era "+nueva,no:"Dejar en "+antes},()=>{
+      cp.forEach(x=>{x.u=nueva});
+      lsGuardar(historial); render(); avisar(e.n+": corregido a "+nueva) });
+    return}
+  if(t.id==="borrar"){const d=detalle; if(!d) return;
+    confirmar("det",{texto:`¿Borrar <b>${esc(d.nombre)}</b> del ${fechaLarga(d.fecha)}? No se puede deshacer.`,si:"Borrar"},()=>{
+      borrarSesion(d.id); detalle=null; vista="historial"; render(); avisar("Sesión borrada") });
+    return}
   if(t.id==="cancelar"){const e=sesion&&sesion.editando,n=sesion&&sesion.esNueva&&!sesion.guardada,g=!e&&sesionViva(sesion);
     if(g) pausarSesion();
     descartarBorrador(); sesion=null; vista=e?"rutinas":"inicio"; render();
@@ -1527,12 +1544,11 @@ document.addEventListener("click",ev=>{
     if(e.sets.length<=1) return;
     const u=e.sets[e.sets.length-1];
     const conDatos=u.ok||e.c.some(c=>u[c]!=null&&String(u[c]).trim()!=="");
-    if(conDatos&&menosArmado!==i){                       // la última serie tiene algo anotado
-      menosArmado=i; render();
-      setTimeout(()=>{ if(menosArmado===i){menosArmado=null; if(vista==="sesion") render()} },4000);
-      return}
-    e.sets.pop(); menosArmado=null; render();
-    if(conDatos) avisar("Serie borrada"); return}
+    if(!conDatos){ e.sets.pop(); render(); return}
+    confirmar("menos:"+i,{texto:`¿Borrar la serie ${e.sets.length} de <b>${esc(e.n)}</b>? Tiene datos anotados${u.ok?" y está marcada":""}.`,si:"Borrar serie"},()=>{
+      if(sesion.ejercicios[i]!==e||e.sets[e.sets.length-1]!==u) return;
+      e.sets.pop(); render(); avisar("Serie borrada") });
+    return}
   if(t.dataset.ok){const[i,j]=t.dataset.ok.split("|").map(Number), e=sesion.ejercicios[i], s=e.sets[j];
     if(!s.ok){
       const pend=e.sets.findIndex((x,k)=>k<j&&!x.ok);     // ninguna serie se salta
@@ -1547,19 +1563,20 @@ document.addEventListener("click",ev=>{
         const inp=document.getElementById("c-"+i+"-"+j+"-"+falta[0]); if(inp) inp.focus();
         return}
       e.c.forEach(c=>{ s[c]=limpiarNum(s[c]) });
+      const marcar=()=>{ if(s.ok) return; s.ok=true; iniciarDescanso(e,j); render() };
       /* un peso más de 50% sobre la serie anterior o la vez anterior suele ser un error de tipeo */
-      if(e.c.includes("peso")&&tickArmado!==i+"|"+j){
+      if(e.c.includes("peso")&&!armado("tick:"+i+"|"+j)){
         const v=numDe(s.peso), su=uniDe(s), refs=[];
         if(j>0&&lleno(e.sets[j-1].peso)) refs.push(numDe(pesoEn(e.sets[j-1].peso,uniDe(e.sets[j-1]),su)));
         const p=prevSet(e.n,j); if(p&&lleno(p.peso)) refs.push(numDe(pesoEn(p.peso,uniDe(p),su)));
         const ref=refs.filter(x=>x>0)[0];
         if(ref&&v>ref*1.5){
-          tickArmado=i+"|"+j;
-          setTimeout(()=>{ if(tickArmado===i+"|"+j) tickArmado=null },6000);
-          avisar("¿"+s.peso+" "+su+"? Antes fueron "+(+ref.toFixed(1))+". Toca ✓ otra vez para confirmar",5500);
+          const corregir=()=>{ const inp=document.getElementById("c-"+i+"-"+j+"-peso"); if(inp){ inp.focus(); try{inp.select()}catch(err){} } };
+          confirmar("tick:"+i+"|"+j,{texto:`¿<b>${esc(s.peso)} ${su}</b> en ${esc(e.n)}? Antes fueron ${+ref.toFixed(1)} ${su}.`,
+            si:"Sí, marcar",no:"Corregir",alNo:corregir},marcar);
           return}
       }
-      tickArmado=null;
+      if(armado("tick:"+i+"|"+j)) confirma=null;
       s.ok=true;
       iniciarDescanso(e,j);
     } else {
@@ -1568,7 +1585,7 @@ document.addEventListener("click",ev=>{
       if(dc&&dc.n===e.n&&dc.j>=j) sesion.descanso=null;
     }
     render(); return}
-});
+}
 /* la tecla «listo» del teclado guarda la rutina: así no hay que alcanzar
    el botón de abajo con el teclado abierto tapándolo */
 document.addEventListener("keydown",ev=>{
@@ -1592,7 +1609,7 @@ document.addEventListener("input",ev=>{
       el.value=v; try{ if(pos!=null) el.setSelectionRange(pos,pos) }catch(e){}
     }
     sesion.ejercicios[+i].sets[+j][c]=v;
-    if(finArmado){ finArmado=false; render() }            // cambió lo anotado: la pregunta de Terminar ya no vale
+    if(finArmado||confirma){ finArmado=false; confirma=null; render() }   // cambió lo anotado: la pregunta ya no vale
     guardarCurso(); return}
   if(el.dataset.nota!=null){sesion.ejercicios[+el.dataset.nota].nota=el.value; guardarCurso()}
 });
@@ -1624,7 +1641,7 @@ function avisarFinDescanso(){
     });
   }catch(err){}
 }
-const descVisible=()=>sesionViva(sesion)&&(vista==="sesion"||vista==="biblioteca")&&!finArmado;
+const descVisible=()=>sesionViva(sesion)&&(vista==="sesion"||vista==="biblioteca")&&!finArmado&&!confirma;
 let descClave="";
 function pintarDescanso(forzar){
   const caja=document.getElementById("descanso"); if(!caja) return;
