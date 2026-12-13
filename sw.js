@@ -4,7 +4,7 @@
 
    Al publicar un cambio, sube VERSION: el teléfono baja la versión nueva la
    próxima vez que tenga señal y la usa desde la siguiente apertura. */
-const VERSION = "2026-12-13.4";
+const VERSION = "2026-12-13.5";
 const CACHE = "pesas-enduro-" + VERSION;
 const ARCHIVOS = [
   "./",
@@ -14,9 +14,9 @@ const ARCHIVOS = [
   "./js/almacen.js",
   "./js/app.js",
   "./fonts/fonts.css",
-  "./fonts/barlow-condensed-500.woff2",
-  "./fonts/barlow-condensed-600.woff2",
-  "./fonts/barlow-condensed-700.woff2",
+  "./fonts/chakra-petch-500.woff2",
+  "./fonts/chakra-petch-600.woff2",
+  "./fonts/chakra-petch-700.woff2",
   "./fonts/inter.woff2",
   "./icons/favicon-64.png",
   "./icons/apple-touch-icon.png",
