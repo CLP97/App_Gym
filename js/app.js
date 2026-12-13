@@ -238,7 +238,8 @@ function centrarFiguras(){
 /* ---------- estado ---------- */
 let exportando=false, importando=false;
 let vista="inicio", sesion=null, historial=[], unidad="kg", detalle=null, claveVista=null, busqueda="", reordenar=false, rutinasPropias=[], panelRut=false, filtroSector="", quitarArmado=null, menosArmado=null, sesArmada=null, modoEdicion=false, basesOcultas=[], baseArmada=null, rutArmada=null,
-  misEjercicios=[], nuevoEj=null, ejArmado=null, uniHistArmada=null, gruposRut=[], zonasSel=new Set();
+  misEjercicios=[], nuevoEj=null, ejArmado=null, uniHistArmada=null, gruposRut=[], zonasSel=new Set(),
+  finArmado=false, tickArmado=null, borrarDetArmado=false, descArmado=false;
 
 /* ---------- almacenamiento: ver js/almacen.js (solo en el teléfono, sin nube) ---------- */
 
@@ -257,9 +258,19 @@ function guardarCurso(voluntaria){
 /* salir con Pausar o con la flecha es voluntario; cualquier otra interrupción
    (la pestaña que el teléfono descarta) se cuenta al volver a abrir */
 function pausarSesion(){ guardarCurso(true) }
+/* recargar a mano no es que la app se haya cerrado sola. Una pestaña que el
+   teléfono descartó y se recarga sola trae document.wasDiscarded: esa sí cuenta */
+function fueRecargaManual(){
+  try{
+    if(document.wasDiscarded) return false;
+    const n=performance.getEntriesByType&&performance.getEntriesByType("navigation")[0];
+    return !!n&&n.type==="reload";
+  }catch(e){ return false }
+}
 function contarCorte(){
   const c=lsCurso();
   if(!c||!c.ejercicios||!c.ejercicios.length||c.salidaOk) return;
+  if(fueRecargaManual()) return;
   c.cortes=(c.cortes||0)+1; c.salidaOk=true;
   lsCurso(c);
   lsCortes(lsCortes()+1);
@@ -385,6 +396,32 @@ function ultimaVez(nombre,excluirId){
   return null;
 }
 const hechoSet=s=>s&&s.ok;
+/* números escritos a mano: acepta coma o punto decimal y deja solo dígitos y un punto.
+   «22,5» queda «22.5», nunca «225» */
+function limpiarNum(v){
+  let t=String(v??"").replace(/,/g,".").replace(/[^\d.]/g,"");
+  const k=t.indexOf(".");
+  if(k>=0) t=t.slice(0,k+1)+t.slice(k+1).replace(/\./g,"");
+  return t;
+}
+const numDe=v=>{const n=parseFloat(limpiarNum(v)); return isNaN(n)?null:n};
+const lleno=v=>v!=null&&String(v).trim()!=="";
+/* series de la sesión con datos escritos pero sin ✓: completas (se pueden marcar) y a medias */
+function seriesSinMarcar(s){
+  const completas=[], parciales=[];
+  (s&&s.ejercicios||[]).forEach((e,i)=>e.sets.forEach((x,j)=>{
+    if(x.ok) return;
+    const n=e.c.filter(c=>lleno(x[c])).length;
+    if(!n) return;
+    (n===e.c.length&&e.c.every(c=>numDe(x[c])!=null)?completas:parciales).push({i,j});
+  }));
+  return {completas,parciales};
+}
+function listaSeries(ls){
+  const por=new Map();
+  ls.forEach(({i,j})=>{const n=sesion.ejercicios[i].n; if(!por.has(n)) por.set(n,[]); por.get(n).push(j+1)});
+  return [...por].map(([n,js])=>n+" "+js.join(" y ")).join(" · ");
+}
 const LB=0.45359237;
 const uniDe=s=>s&&s.u?s.u:unidad;
 function convertir(v,desde){const kg=desde==="lb"?v*LB:v; return unidad==="kg"?kg:kg/LB}
@@ -445,7 +482,12 @@ function render(){
     :vista==="sesion"?"Modificar esta rutina":"Rutinas: crear, modificar y eliminar");
   if(vista!=="sesion"){ quitarArmado=null; menosArmado=null }
   if(vista!=="historial") sesArmada=null;
-  if(vista!=="detalle") uniHistArmada=null;
+  if(vista!=="detalle"){ uniHistArmada=null; borrarDetArmado=false }
+  if(vista!=="inicio") descArmado=false;
+  if(vista!=="sesion"){ finArmado=false; tickArmado=null }
+  /* una sesión que se está armando no se entrena sin pasar por «Entrenar»: si llegara
+     a la pantalla de entrenamiento, nada de lo anotado se guardaría */
+  if(vista==="sesion"&&sesion&&sesion.armando) vista="zonas";
   if(vista!=="historial"&&vista!=="rutinas"&&vista!=="biblioteca"){ modoEdicion=false; baseArmada=null; rutArmada=null; ejArmado=null }
   if(vista!=="biblioteca"&&nuevoEj) nuevoEj=null;
   barra.hidden = true; bin.innerHTML="";
@@ -530,8 +572,9 @@ function vInicio(app){
         <h2 style="font-size:21px">Continuar ${esc(c.nombre)}</h2>
         <p>${hechasC} serie${hechasC===1?"":"s"} marcada${hechasC===1?"":"s"} · ${c.fecha===hoyISO()?"hoy":fechaLarga(c.fecha)}${
           c.cortes?" · se cerró sola "+c.cortes+(c.cortes===1?" vez":" veces"):""}</p></button></div>
-      <p class="aviso" style="margin:7px 0 0"><button id="descartarCurso"
-        style="background:none;border:1px solid var(--line);border-radius:6px;padding:4px 11px;color:var(--muted)">Descartar</button></p>`:""}
+      <p class="aviso" style="margin:16px 0 0"><button id="descartarCurso" class="descartar${descArmado?" peligro":""}"
+        aria-label="${descArmado?"Confirmar: descartar "+esc(c.nombre)+" sin guardarla":"Descartar la sesión sin terminar"}"
+        >${descArmado?"¿Descartarla? Toca otra vez":"Descartar"}</button></p>`:""}
     <div class="pick" style="margin-top:14px">
       <button class="pick-card" id="crearRutina" style="padding:15px"><h2 style="font-size:20px">+ Crear rutina</h2>
         <p>Elige por zona del cuerpo. Después la guardas o entrenas directo</p></button>
@@ -608,8 +651,23 @@ function vSesion(app,bin){
       !sesion.ejercicios.length?"Guardar nombre"
       :sesion.esNueva||sesion.desdeSesion?"Guardar y abrir":"Guardar cambios"}</button>`; return }
   const hechas=sesion.ejercicios.reduce((a,e)=>a+(e.sets||[]).filter(hechoSet).length,0);
+  const {completas,parciales}=seriesSinMarcar(sesion);
+  if(finArmado&&(completas.length||parciales.length)){
+    const nc=completas.length, np=parciales.length;
+    bin.innerHTML=`<div class="fin-conf" role="alertdialog" aria-labelledby="finTxt">
+      <p id="finTxt">${nc?`<b>${nc} serie${nc===1?"":"s"} con datos sin ✓</b>: ${esc(listaSeries(completas))}.`:""}${
+        np?`${nc?"<br>":""}<b>${np} serie${np===1?"":"s"} a medio anotar</b> (${esc(listaSeries(parciales))}) no se ${np===1?"guarda":"guardan"}.`:""}</p>
+      <div class="fin-btns">
+        <button class="btn ghost" id="finSin" ${hechas?"":"disabled"}>Terminar sin ${nc+np===1?"ella":"ellas"}</button>
+        ${nc?`<button class="btn" id="finMarcar">Marcar y terminar</button>`:""}
+      </div>
+      <button class="btn ghost fin-volver" id="finVolver">Seguir entrenando</button></div>`;
+    return;
+  }
+  finArmado=false;
+  const total=hechas+completas.length;
   bin.innerHTML=`<button class="btn ghost" id="cancelar">Pausar</button>
-    <button class="btn" id="terminar" ${hechas?"":"disabled"}>Terminar${hechas?" · "+hechas+" series":""}</button>`;
+    <button class="btn" id="terminar" ${total?"":"disabled"}>Terminar${hechas?" · "+hechas+" serie"+(hechas===1?"":"s"):""}</button>`;
 }
 
 /* arrastre de tarjetas: filas de alto fijo, el resto se corre para dejar el hueco */
@@ -730,7 +788,7 @@ function filaSerie(e,s,i,j){
         aria-label="Repetir la serie ${j} de esta sesión">↑</button>`})()
       :`<span class="cop-hueco" aria-hidden="true"></span>`}
     <div class="ahora">${e.c.map(c=>`<div class="campo">
-      <input type="number" inputmode="decimal" step="any" min="0" id="c-${i}-${j}-${c}" ${bloq?"disabled":""}
+      <input type="text" inputmode="decimal" autocomplete="off" id="c-${i}-${j}-${c}" ${bloq?"disabled":""}
         data-in="${i}|${j}|${c}" value="${s[c]??""}" placeholder="–" aria-label="${c==="peso"?"peso":etiq(c)}">
       <span>${c==="peso"?uniDe(s):etiq(c)}</span></div>`).join("")}</div>
     <button class="tick${!s.ok&&j>0&&!e.sets[j-1].ok?" bloq":""}" data-ok="${i}|${j}"
@@ -796,7 +854,8 @@ function vDetalle(app){
      </div>`:""}
     <p class="aviso" style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
       ${hechos.length?`<button id="guardarRut" style="background:none;border:1px solid var(--${panelRut?"accent":"line"});border-radius:7px;padding:8px 16px;color:var(--${panelRut?"accent":"fg"})">${panelRut?"Cancelar":"Guardar como rutina"}</button>`:""}
-      <button id="borrar" style="background:none;border:1px solid var(--line);border-radius:7px;padding:8px 16px;color:var(--muted)">Borrar esta sesión</button></p>`;
+      <button id="borrar" class="descartar${borrarDetArmado?" peligro":""}" style="border-radius:7px;padding:8px 16px"
+        aria-label="${borrarDetArmado?"Confirmar: borrar esta sesión":"Borrar esta sesión"}">${borrarDetArmado?"¿Seguro? Toca otra vez":"Borrar esta sesión"}</button></p>`;
 }
 
 function vProgreso(app){
@@ -1057,7 +1116,7 @@ async function terminar(){
   const s={id:sesion.id,fecha:sesion.fecha,ts:sesion.ts,rutina:sesion.rutina,nombre:sesion.nombre,
     ejercicios:sesion.ejercicios.map(e=>({n:e.n,o:e.o,c:e.c,nota:e.nota||"",
       sets:e.sets.filter(hechoSet).map(x=>{const o={ok:true};
-        e.c.forEach(c=>{if(x[c]!=null&&x[c]!=="")o[c]=x[c]});
+        e.c.forEach(c=>{if(lleno(x[c])) o[c]=limpiarNum(x[c])});
         if(o.peso!=null) o.u=uniDe(x);
         return o})}))
       .filter(e=>e.sets.length)};
@@ -1191,6 +1250,7 @@ function irAtras(){
   if(vista==="biblioteca"){
     if(!sesion) vista="inicio";                                // abierta solo para consultarla
     else if(sesion.editando) vista="sesion";                   // el editor acepta cero ejercicios
+    else if(sesion.armando) vista="zonas";                     // armando la sesión libre: vuelve al mapa
     else if(!sesion.ejercicios.length){sesion=null;vista="inicio"}
     else vista="sesion";
     render(); return true}
@@ -1241,8 +1301,11 @@ document.addEventListener("pointerdown",ev=>{
 
 document.addEventListener("click",ev=>{
   if(!ev.target||!ev.target.closest) return;
-  const t=ev.target.closest("[data-ir],[data-abrir],[data-ok],[data-ver],[data-usar],[data-uniej],[data-unihist],[data-copia],[data-borrarses],[data-saca],[data-mas],[data-menos],[data-add],[data-quita],[data-quitaSes],[data-sector],[data-nsector],[data-ntipo],[data-borrarej],[data-borrarRut],[data-editarRut],[data-copiarRut],[data-ocultarbase],[data-crear],[data-zona],#cancelar,#terminar,#addEj,#atras,#tema,#uni,#borrar,#volverSes,#ordenar,#finOrden,#guardarRut,#rutOk,#guardarCambios,#actualizarRut,#verRutinas,#crearRutina,#retomar,#restaurarBases,#irSesiones,#nuevoEjercicio,#guardarEj,#cancelarEj,#descartarCurso,#resetCortes,#exportar,#importar");
+  const t=ev.target.closest("[data-ir],[data-abrir],[data-ok],[data-ver],[data-usar],[data-uniej],[data-unihist],[data-copia],[data-borrarses],[data-saca],[data-mas],[data-menos],[data-add],[data-quita],[data-quitaSes],[data-sector],[data-nsector],[data-ntipo],[data-borrarej],[data-borrarRut],[data-editarRut],[data-copiarRut],[data-ocultarbase],[data-crear],[data-zona],#cancelar,#terminar,#addEj,#atras,#tema,#uni,#borrar,#volverSes,#ordenar,#finOrden,#guardarRut,#rutOk,#guardarCambios,#actualizarRut,#verRutinas,#crearRutina,#retomar,#restaurarBases,#irSesiones,#nuevoEjercicio,#guardarEj,#cancelarEj,#descartarCurso,#resetCortes,#exportar,#importar,#finSin,#finMarcar,#finVolver");
   if(!t) return;
+  // cualquier otro toque cancela las confirmaciones pendientes de la sesión
+  if(finArmado&&!["terminar","finSin","finMarcar","finVolver"].includes(t.id)) finArmado=false;
+  if(!t.dataset.ok&&tickArmado) tickArmado=null;
   if(t.id==="tema"){const r=document.documentElement;
     const oscuro=r.getAttribute("data-theme")==="dark"||(!r.getAttribute("data-theme")&&matchMedia("(prefers-color-scheme:dark)").matches);
     r.setAttribute("data-theme",oscuro?"light":"dark");return}
@@ -1271,7 +1334,12 @@ document.addEventListener("click",ev=>{
     sesion=c; reordenar=false; panelRut=false; quitarArmado=null; vista="sesion"; render();
     avisar("Sesión recuperada"); return}
   if(t.id==="resetCortes"){lsCortes(0); render(); avisar("Contador reiniciado"); return}
-  if(t.id==="descartarCurso"){borrarCurso();
+  if(t.id==="descartarCurso"){
+    if(!descArmado){ descArmado=true; render();             // primer toque: pide confirmación
+      clearTimeout(descArmado._t);
+      setTimeout(()=>{ if(descArmado){descArmado=false; if(vista==="inicio") render()} },5000);
+      return}
+    descArmado=false; borrarCurso();
     render(); avisar("Sesión descartada"); return}
   if(t.id==="ordenar"){reordenar=!reordenar;render();return}
   if(t.id==="finOrden"){reordenar=false;render();return}
@@ -1303,7 +1371,7 @@ document.addEventListener("click",ev=>{
     guardarConfig();
     const conSesion=!!sesion;
     nuevoEj=null; busqueda="";
-    if(conSesion){ agregarEjercicio(n,TIPO[misEjercicios[misEjercicios.length-1].t]||P); vista="sesion" }
+    if(conSesion){ agregarEjercicio(n,TIPO[misEjercicios[misEjercicios.length-1].t]||P); vista=sesion.armando?"zonas":"sesion" }
     render(); avisar(conSesion?n+" creado y agregado":n+" quedó en la biblioteca"); return}
   if(t.dataset.borrarej){ const n=t.dataset.borrarej;
     if(ejArmado!==n){ ejArmado=n; render();
@@ -1385,13 +1453,26 @@ document.addEventListener("click",ev=>{
     const cp=e.sets.filter(x=>x.ok&&x.peso!=null&&x.peso!==""), nueva=uniDe(cp[0])==="kg"?"lb":"kg";
     cp.forEach(x=>{x.u=nueva});
     lsGuardar(historial); render(); avisar(e.n+": corregido a "+nueva); return}
-  if(t.id==="borrar"){borrarSesion(detalle.id);detalle=null;vista="historial";render();avisar("Sesión borrada");return}
+  if(t.id==="borrar"){
+    if(!borrarDetArmado){ borrarDetArmado=true; render();     // primer toque: pide confirmación
+      const id=detalle.id;
+      setTimeout(()=>{ if(borrarDetArmado&&detalle&&detalle.id===id){borrarDetArmado=false; if(vista==="detalle") render()} },5000);
+      return}
+    borrarDetArmado=false; borrarSesion(detalle.id);detalle=null;vista="historial";render();avisar("Sesión borrada");return}
   if(t.id==="cancelar"){const e=sesion&&sesion.editando,n=sesion&&sesion.esNueva&&!sesion.guardada,g=!e&&sesionViva(sesion);
     if(g) pausarSesion();
     descartarBorrador(); sesion=null; vista=e?"rutinas":"inicio"; render();
     if(n) avisar("Rutina descartada");
     else if(g) avisar("Guardada: puedes continuarla desde Inicio"); return}
-  if(t.id==="terminar"){terminar();return}
+  if(t.id==="terminar"){
+    const {completas,parciales}=seriesSinMarcar(sesion);
+    if(completas.length||parciales.length){ finArmado=true; render(); return}   // no se pierde nada en silencio
+    terminar(); return}
+  if(t.id==="finVolver"){finArmado=false; render(); return}
+  if(t.id==="finSin"){finArmado=false; terminar(); return}
+  if(t.id==="finMarcar"){
+    seriesSinMarcar(sesion).completas.forEach(({i,j})=>{sesion.ejercicios[i].sets[j].ok=true});
+    finArmado=false; guardarCurso(); terminar(); return}
   if(t.id==="addEj"){busqueda="";vista="biblioteca";render();return}
   if(t.dataset.abrir!=null){const i=+t.dataset.abrir;
     sesion.ejercicios[i].abierto=!sesion.ejercicios[i].abierto; render();
@@ -1439,11 +1520,25 @@ document.addEventListener("click",ev=>{
         const f=e.c.find(c=>{const v=e.sets[pend][c];return v==null||String(v).trim()===""});
         const inp=document.getElementById("c-"+i+"-"+pend+"-"+(f||e.c[0])); if(inp) inp.focus();
         return}
-      const falta=e.c.filter(c=>s[c]==null||String(s[c]).trim()==="");
+      const falta=e.c.filter(c=>s[c]==null||String(s[c]).trim()===""||numDe(s[c])==null);
       if(falta.length){
         avisar("Falta "+falta.map(c=>etiqueta(c)||"el peso").join(" y "));
         const inp=document.getElementById("c-"+i+"-"+j+"-"+falta[0]); if(inp) inp.focus();
         return}
+      e.c.forEach(c=>{ s[c]=limpiarNum(s[c]) });
+      /* un peso más de 50% sobre la serie anterior o la vez anterior suele ser un error de tipeo */
+      if(e.c.includes("peso")&&tickArmado!==i+"|"+j){
+        const v=numDe(s.peso), su=uniDe(s), refs=[];
+        if(j>0&&lleno(e.sets[j-1].peso)) refs.push(numDe(pesoEn(e.sets[j-1].peso,uniDe(e.sets[j-1]),su)));
+        const p=prevSet(e.n,j); if(p&&lleno(p.peso)) refs.push(numDe(pesoEn(p.peso,uniDe(p),su)));
+        const ref=refs.filter(x=>x>0)[0];
+        if(ref&&v>ref*1.5){
+          tickArmado=i+"|"+j;
+          setTimeout(()=>{ if(tickArmado===i+"|"+j) tickArmado=null },6000);
+          avisar("¿"+s.peso+" "+su+"? Antes fueron "+(+ref.toFixed(1))+". Toca ✓ otra vez para confirmar",5500);
+          return}
+      }
+      tickArmado=null;
       s.ok=true;
     } else {
       e.sets.forEach((x,k)=>{ if(k>=j) x.ok=false });        // al reabrir una, se reabren las siguientes
@@ -1466,7 +1561,15 @@ document.addEventListener("keydown",ev=>{
 document.addEventListener("input",ev=>{
   const el=ev.target;
   if(el.dataset.nom){ sesion.nombre=el.value; guardarCurso(); return}   // el nombre vive en la sesión, no solo en el input
-  if(el.dataset.in){const[i,j,c]=el.dataset.in.split("|"); sesion.ejercicios[+i].sets[+j][c]=el.value; guardarCurso(); return}
+  if(el.dataset.in){const[i,j,c]=el.dataset.in.split("|");
+    const v=limpiarNum(el.value);
+    if(v!==el.value){                                         // coma a punto, sin letras: el cursor queda donde estaba
+      let pos=null; try{ pos=limpiarNum(el.value.slice(0,el.selectionStart)).length }catch(e){}
+      el.value=v; try{ if(pos!=null) el.setSelectionRange(pos,pos) }catch(e){}
+    }
+    sesion.ejercicios[+i].sets[+j][c]=v;
+    if(finArmado){ finArmado=false; render() }            // cambió lo anotado: la pregunta de Terminar ya no vale
+    guardarCurso(); return}
   if(el.dataset.nota!=null){sesion.ejercicios[+el.dataset.nota].nota=el.value; guardarCurso()}
 });
 
