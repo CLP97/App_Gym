@@ -177,8 +177,9 @@ header{position:sticky;top:env(safe-area-inset-top,0px);z-index:15;background:va
   background:var(--surf);border:1px solid var(--accent);border-radius:10px;padding:11px 14px;text-align:left;color:var(--fg)}
 .exportar b{font-family:var(--f-disp);font-size:19px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:var(--accent);display:block;line-height:1.1}
 .exportar em{display:block;font-style:normal;font-size:12px;color:var(--muted);margin-top:3px}
-.exportar .ico{flex:none;font-size:20px;color:var(--accent);line-height:1}
+.exportar .ico{flex:none;width:22px;text-align:center;font-size:20px;color:var(--accent);line-height:1}
 .exportar:disabled{opacity:.55}
+.exportar.importar{margin-top:8px;border-color:var(--line)}
 .vacio{border:1px dashed var(--line);border-radius:10px;padding:26px 18px;text-align:center;color:var(--muted);font-size:13.5px}
 .vacio strong{display:block;color:var(--fg);font-family:var(--f-disp);font-size:20px;margin-bottom:6px;text-transform:uppercase}
 table{width:100%;border-collapse:collapse;font-size:13.5px}
