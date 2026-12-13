@@ -86,6 +86,12 @@ header{position:sticky;top:env(safe-area-inset-top,0px);z-index:15;background:va
 .prev{width:36px;height:42px;padding:0;border-radius:7px;border:1px dashed var(--line);
   background:none;color:var(--accent);font-family:var(--f-disp);font-size:17px;line-height:1;display:grid;place-items:center}
 .prev:disabled{color:var(--muted);opacity:.35}
+.prev{grid-template-rows:auto auto;align-content:center;gap:2px}
+.prev small{font-family:var(--f-body);font-size:8px;line-height:1;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;white-space:nowrap}
+.prev.conv{border-color:var(--accent);border-style:dotted}
+.prev.conv small{color:var(--accent);text-transform:none;letter-spacing:0}
+.uni-hist{margin-top:5px;padding:6px 9px 5px;font-size:11px}
+.uni-hist.peligro{border-color:var(--accent);color:var(--accent);background:var(--accent-soft);text-transform:none}
 .cop{flex:none;width:26px;height:42px;padding:0;border:0;background:none;color:var(--accent);
   font-size:17px;line-height:1;border-radius:6px}
 .cop:disabled{color:var(--muted);opacity:.25}

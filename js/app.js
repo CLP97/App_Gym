@@ -238,7 +238,7 @@ function centrarFiguras(){
 /* ---------- estado ---------- */
 let exportando=false, importando=false;
 let vista="inicio", sesion=null, historial=[], unidad="kg", detalle=null, claveVista=null, busqueda="", reordenar=false, rutinasPropias=[], panelRut=false, filtroSector="", quitarArmado=null, menosArmado=null, sesArmada=null, modoEdicion=false, basesOcultas=[], baseArmada=null, rutArmada=null,
-  misEjercicios=[], nuevoEj=null, ejArmado=null, gruposRut=[], zonasSel=new Set();
+  misEjercicios=[], nuevoEj=null, ejArmado=null, uniHistArmada=null, gruposRut=[], zonasSel=new Set();
 
 /* ---------- almacenamiento: ver js/almacen.js (solo en el teléfono, sin nube) ---------- */
 
@@ -388,6 +388,20 @@ const hechoSet=s=>s&&s.ok;
 const LB=0.45359237;
 const uniDe=s=>s&&s.u?s.u:unidad;
 function convertir(v,desde){const kg=desde==="lb"?v*LB:v; return unidad==="kg"?kg:kg/LB}
+/* un peso anotado en "desde", expresado en "hacia" (1 decimal). Si es la misma unidad, va tal cual */
+function pesoEn(v,desde,hacia){
+  if(desde===hacia) return v;
+  const n=parseFloat(String(v).replace(",","."));
+  if(isNaN(n)) return v;
+  const r=desde==="lb"?n*LB:n/LB;
+  return String(+r.toFixed(1));
+}
+/* unidad que manda en un ejercicio de la sesión: la de la primera serie sin marcar
+   (si están todas marcadas, la de la última) */
+function uniEj(e){
+  const a=(e.sets||[]).find(x=>!x.ok)||(e.sets||[])[e.sets.length-1];
+  return uniDe(a);
+}
 function resumenSets(sets){
   if(!sets||!sets.length) return "";
   const conPeso=sets.filter(s=>s.peso!=null&&s.peso!=="");
@@ -431,6 +445,7 @@ function render(){
     :vista==="sesion"?"Modificar esta rutina":"Rutinas: crear, modificar y eliminar");
   if(vista!=="sesion"){ quitarArmado=null; menosArmado=null }
   if(vista!=="historial") sesArmada=null;
+  if(vista!=="detalle") uniHistArmada=null;
   if(vista!=="historial"&&vista!=="rutinas"&&vista!=="biblioteca"){ modoEdicion=false; baseArmada=null; rutArmada=null; ejArmado=null }
   if(vista!=="biblioteca"&&nuevoEj) nuevoEj=null;
   barra.hidden = true; bin.innerHTML="";
@@ -677,7 +692,7 @@ function tarjetaEj(e,i){
           ${prev?`<span class="ej-ult">Última vez <b>${esc(resumenSets(prev.sets))}</b> · ${fechaCorta(prev.fecha)}</span>`:""}</span>
       </button>
       ${e.c.includes("peso")?`<button class="uni-ej" data-uniej="${i}"
-        aria-label="Unidad de ${esc(e.n)}: ${uniDe(e.sets[0])}. Tocar para cambiar">${uniDe(e.sets[0])}</button>`:""}
+        aria-label="Unidad de ${esc(e.n)}: ${uniEj(e)}. Tocar para cambiar">${uniEj(e)}</button>`:""}
       ${figura(e.n)}
     </div>
     ${e.abierto?`<div class="ej-cuerpo">
@@ -701,10 +716,15 @@ function filaSerie(e,s,i,j){
   return `<div class="serie ${s.ok?"hecha":""}${bloq?" bloq":""}" data-s="${i}-${j}">
     <span class="serie-n num">${j+1}</span>
     <div class="antes">${e.c.map(c=>{
-      const v=p?p[c]:null, hay=v!=null&&v!=="";
+      const crudo=p?p[c]:null, hay=crudo!=null&&crudo!=="";
+      if(c==="peso"&&hay){               // el peso de antes, en la unidad que usas ahora
+        const pu=uniDe(p), su=uniDe(s), conv=pu!==su, v=pesoEn(crudo,pu,su);
+        return `<button class="prev num${conv?" conv":""}" data-usar="${i}|${j}|${c}" ${bloq?"disabled":""}
+          aria-label="${bloq?"Cierra primero la serie "+j:"Usar "+esc(v)+" "+su+(conv?" ("+esc(crudo)+" "+pu+" la vez anterior)":" de la vez anterior")}"
+          ><span>${esc(v)}</span><small>${conv?esc(crudo)+" "+pu:pu}</small></button>`}
       return `<button class="prev num" data-usar="${i}|${j}|${c}" ${hay&&!bloq?"":"disabled"}
-        aria-label="${bloq?"Cierra primero la serie "+j:hay?"Usar "+esc(v)+" "+etiq(c)+" de la vez anterior":"Sin registro anterior de "+etiq(c)}"
-        >${hay?esc(v):"–"}</button>`}).join("")}</div>
+        aria-label="${bloq?"Cierra primero la serie "+j:hay?"Usar "+esc(crudo)+" "+etiq(c)+" de la vez anterior":"Sin registro anterior de "+etiq(c)}"
+        >${hay?esc(crudo):"–"}</button>`}).join("")}</div>
     ${j>0?(()=>{const a=e.sets[j-1], lleno=e.c.some(c=>a[c]!=null&&String(a[c]).trim()!=="");
       return `<button class="cop" data-copia="${i}|${j}" ${lleno&&!bloq&&!s.ok?"":"disabled"}
         aria-label="Repetir la serie ${j} de esta sesión">↑</button>`})()
@@ -754,10 +774,18 @@ function vDetalle(app){
   const hechos=(s.ejercicios||[]).filter(e=>(e.sets||[]).some(hechoSet));
   app.innerHTML=`<div class="sec-lbl">${esc(s.nombre)}</div>
     <table><thead><tr><th>Ejercicio</th><th style="text-align:right">Series</th></tr></thead><tbody>
-    ${(s.ejercicios||[]).filter(e=>(e.sets||[]).some(hechoSet)).map(e=>
-      `<tr><td>${esc(e.n)}${e.nota?`<br><span style="color:var(--muted);font-size:11.5px">${esc(e.nota)}</span>`:""}</td>
-      <td class="r num">${esc(resumenSets(e.sets.filter(hechoSet)))}</td></tr>`).join("")}
+    ${(s.ejercicios||[]).map((e,k)=>{ if(!(e.sets||[]).some(hechoSet)) return "";
+      const hs=e.sets.filter(hechoSet), cp=hs.filter(x=>x.peso!=null&&x.peso!=="");
+      const us=[...new Set(cp.map(uniDe))], arm=uniHistArmada===k;
+      // corregir la unidad si quedó mal anotada: cambia la etiqueta, no el número
+      const bt=us.length===1?`<button class="uni-ej uni-hist${arm?" peligro":""}" data-unihist="${k}"
+        aria-label="${arm?"Confirmar: "+esc(e.n)+" pasa a "+(us[0]==="kg"?"lb":"kg"):"Corregir unidad de "+esc(e.n)+": "+us[0]}">${
+        arm?"¿Era "+(us[0]==="kg"?"lb":"kg")+"?":us[0]}</button>`:"";
+      return `<tr><td>${esc(e.n)}${e.nota?`<br><span style="color:var(--muted);font-size:11.5px">${esc(e.nota)}</span>`:""}</td>
+      <td class="r num">${esc(resumenSets(hs))}${bt?"<br>"+bt:""}</td></tr>`}).join("")}
     </tbody></table>
+    ${(s.ejercicios||[]).some(e=>(e.sets||[]).some(x=>x.ok&&x.peso!=null&&x.peso!==""))?
+      `<p class="aviso" style="margin-top:8px">Si un peso quedó con la unidad equivocada, toca su unidad dos veces para corregirla. Cambia solo la etiqueta, no el número.</p>`:""}
     ${panelRut?`<div class="prog" style="margin-top:12px">
       <h3 style="font-size:17px">Guardar como rutina</h3>
       <div style="display:flex;gap:7px;margin-top:9px">
@@ -832,7 +860,7 @@ function prevSet(nombre,j){
 function semilla(e){
   const s={ok:false};
   if(e&&e.c.includes("peso")){
-    const enCurso=e.sets&&e.sets.find(x=>x.u);     // sigue la unidad que ya usa el ejercicio
+    const enCurso=e.sets&&[...e.sets].reverse().find(x=>x.u);     // sigue la unidad de la última serie del ejercicio
     if(enCurso) s.u=enCurso.u;
     else{
       const prev=ultimaVez(e.n,sesion&&sesion.id);
@@ -1213,7 +1241,7 @@ document.addEventListener("pointerdown",ev=>{
 
 document.addEventListener("click",ev=>{
   if(!ev.target||!ev.target.closest) return;
-  const t=ev.target.closest("[data-ir],[data-abrir],[data-ok],[data-ver],[data-usar],[data-uniej],[data-copia],[data-borrarses],[data-saca],[data-mas],[data-menos],[data-add],[data-quita],[data-quitaSes],[data-sector],[data-nsector],[data-ntipo],[data-borrarej],[data-borrarRut],[data-editarRut],[data-copiarRut],[data-ocultarbase],[data-crear],[data-zona],#cancelar,#terminar,#addEj,#atras,#tema,#uni,#borrar,#volverSes,#ordenar,#finOrden,#guardarRut,#rutOk,#guardarCambios,#actualizarRut,#verRutinas,#crearRutina,#retomar,#restaurarBases,#irSesiones,#nuevoEjercicio,#guardarEj,#cancelarEj,#descartarCurso,#resetCortes,#exportar,#importar");
+  const t=ev.target.closest("[data-ir],[data-abrir],[data-ok],[data-ver],[data-usar],[data-uniej],[data-unihist],[data-copia],[data-borrarses],[data-saca],[data-mas],[data-menos],[data-add],[data-quita],[data-quitaSes],[data-sector],[data-nsector],[data-ntipo],[data-borrarej],[data-borrarRut],[data-editarRut],[data-copiarRut],[data-ocultarbase],[data-crear],[data-zona],#cancelar,#terminar,#addEj,#atras,#tema,#uni,#borrar,#volverSes,#ordenar,#finOrden,#guardarRut,#rutOk,#guardarCambios,#actualizarRut,#verRutinas,#crearRutina,#retomar,#restaurarBases,#irSesiones,#nuevoEjercicio,#guardarEj,#cancelarEj,#descartarCurso,#resetCortes,#exportar,#importar");
   if(!t) return;
   if(t.id==="tema"){const r=document.documentElement;
     const oscuro=r.getAttribute("data-theme")==="dark"||(!r.getAttribute("data-theme")&&matchMedia("(prefers-color-scheme:dark)").matches);
@@ -1349,6 +1377,14 @@ document.addEventListener("click",ev=>{
     render(); avisar("Sesión borrada"); return}
   if(t.dataset.ver){detalle=historial.find(s=>s.id===t.dataset.ver);
     if(detalle){panelRut=false; vista="detalle"; render()} return}
+  if(t.dataset.unihist!=null&&t.dataset.unihist!==""&&detalle){const k=+t.dataset.unihist, e=(detalle.ejercicios||[])[k];
+    if(!e) return;
+    if(uniHistArmada!==k){ uniHistArmada=k; render();
+      setTimeout(()=>{ if(uniHistArmada===k){uniHistArmada=null; if(vista==="detalle") render()} },4000); return}
+    uniHistArmada=null;
+    const cp=e.sets.filter(x=>x.ok&&x.peso!=null&&x.peso!==""), nueva=uniDe(cp[0])==="kg"?"lb":"kg";
+    cp.forEach(x=>{x.u=nueva});
+    lsGuardar(historial); render(); avisar(e.n+": corregido a "+nueva); return}
   if(t.id==="borrar"){borrarSesion(detalle.id);detalle=null;vista="historial";render();avisar("Sesión borrada");return}
   if(t.id==="cancelar"){const e=sesion&&sesion.editando,n=sesion&&sesion.esNueva&&!sesion.guardada,g=!e&&sesionViva(sesion);
     if(g) pausarSesion();
@@ -1366,7 +1402,9 @@ document.addEventListener("click",ev=>{
     const pend=e.sets.findIndex((x,k)=>k<+j&&!x.ok);
     if(pend>=0){avisar("Cierra primero la serie "+(pend+1)); return}
     const p=prevSet(e.n,+j);
-    if(p&&p[c]!=null&&p[c]!==""){ e.sets[+j][c]=p[c]; if(c==="peso"&&p.u) e.sets[+j].u=p.u }
+    if(p&&p[c]!=null&&p[c]!==""){ const d=e.sets[+j];
+      if(c==="peso"){ if(!d.u) d.u=uniDe(p); d.peso=pesoEn(p.peso,uniDe(p),d.u) }   // convertido a la unidad de esta serie
+      else d[c]=p[c] }
     render(); return}
   if(t.dataset.saca!=null&&t.dataset.saca!==""){const i=+t.dataset.saca;
     const [q]=sesion.ejercicios.splice(i,1); render(); avisar(q.n+" sacado"); return}
@@ -1376,9 +1414,11 @@ document.addEventListener("click",ev=>{
     if(a.u) d.u=a.u;
     render(); return}
   if(t.dataset.uniej!=null&&t.dataset.uniej!==""){const i=+t.dataset.uniej, e=sesion.ejercicios[i];
-    const nueva=uniDe(e.sets[0])==="kg"?"lb":"kg";
-    e.sets.forEach(s=>{s.u=nueva});          // todas las series de ESTE ejercicio
-    render(); avisar(e.n+" en "+nueva); return}
+    const abiertas=e.sets.filter(s=>!s.ok);
+    if(!abiertas.length){avisar("Series cerradas. Reabre una para cambiar su unidad");return}
+    const nueva=uniEj(e)==="kg"?"lb":"kg";
+    abiertas.forEach(s=>{s.u=nueva});        // las series sin marcar de ESTE ejercicio; las marcadas quedan como se anotaron
+    render(); avisar(e.n+" en "+nueva+(abiertas.length<e.sets.length?" desde la serie "+(e.sets.indexOf(abiertas[0])+1):"")); return}
   if(t.dataset.mas){const i=+t.dataset.mas, e=sesion.ejercicios[i];
     e.sets.push(semilla(e)); render(); return}
   if(t.dataset.menos){const i=+t.dataset.menos, e=sesion.ejercicios[i];
