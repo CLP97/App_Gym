@@ -236,7 +236,7 @@ function centrarFiguras(){
 }
 
 /* ---------- estado ---------- */
-let exportando=false;
+let exportando=false, importando=false;
 let vista="inicio", sesion=null, historial=[], unidad="kg", detalle=null, claveVista=null, busqueda="", reordenar=false, rutinasPropias=[], panelRut=false, filtroSector="", quitarArmado=null, menosArmado=null, sesArmada=null, modoEdicion=false, basesOcultas=[], baseArmada=null, rutArmada=null,
   misEjercicios=[], nuevoEj=null, ejArmado=null, gruposRut=[], zonasSel=new Set();
 
@@ -401,8 +401,8 @@ function resumenSets(sets){
   if(reps.length) out+=(out?" · ":"")+reps.join(", ");
   return out;
 }
-function avisar(t){const el=document.getElementById("toast");el.textContent=t;el.classList.add("on");
-  clearTimeout(avisar._t);avisar._t=setTimeout(()=>el.classList.remove("on"),2200)}
+function avisar(t,ms){const el=document.getElementById("toast");el.textContent=t;el.classList.add("on");
+  clearTimeout(avisar._t);avisar._t=setTimeout(()=>el.classList.remove("on"),ms||2200)}
 
 /* ---------- vistas ---------- */
 function render(){
@@ -533,7 +533,8 @@ function vInicio(app){
       </div>
       `
     :`<div class="vacio"><strong>Sin sesiones todavía</strong>
-        Elige una rutina arriba y marca cada serie con ✓.<br>Desde la segunda vez vas a ver aquí qué peso usaste la anterior.</div>`}
+        Elige una rutina arriba y marca cada serie con ✓.<br>Desde la segunda vez vas a ver aquí qué peso usaste la anterior.</div>
+      ${botonImportar()}`}
     <div class="pick" style="grid-template-columns:1fr;margin-top:8px">
       <button class="pick-card alt" data-ir="biblioteca" style="padding:13px 14px">
         <h2 style="font-size:18px">Biblioteca</h2>
@@ -723,6 +724,13 @@ function botonExportar(){
     <span class="ico" aria-hidden="true">⤓</span>
     <span style="flex:1;min-width:0"><b>${exportando?"Preparando…":"Exportar"}</b>
       <em>Respaldo JSON: ${n} sesi${n===1?"ón":"ones"}, ${rutinasPropias.length} rutina${rutinasPropias.length===1?"":"s"} y ${misEjercicios.length} ejercicio${misEjercicios.length===1?"":"s"} tuyos</em></span>
+  </button>`+botonImportar();
+}
+function botonImportar(){
+  return `<button class="exportar importar" id="importar" ${importando?"disabled":""}>
+    <span class="ico" aria-hidden="true">⤒</span>
+    <span style="flex:1;min-width:0"><b>${importando?"Importando…":"Importar"}</b>
+      <em>Suma lo que falte desde un respaldo. No borra ni duplica nada</em></span>
   </button>`;
 }
 function vHistorial(app){
@@ -1078,13 +1086,70 @@ async function exportarRespaldo(){
   const nombre="pesas-enduro-respaldo-"+hoyISO()+".json";
   const texto=JSON.stringify(r,null,2);
   const fin=msg=>{exportando=false; if(vista==="historial") render(); if(msg) avisar(msg)};
+  const cuantas=r.conteo.sesiones+" sesi"+(r.conteo.sesiones===1?"ón":"ones");
+  /* en iPhone la descarga falla con la app instalada: se abre el menú Compartir
+     (Guardar en Archivos, AirDrop, correo…). En el resto, descarga directa. */
+  const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+  let archivo=null; try{ archivo=new File([texto],nombre,{type:"application/json"}) }catch(e){}
+  if(ios&&archivo&&navigator.canShare&&navigator.share){
+    try{
+      if(navigator.canShare({files:[archivo]})){
+        await navigator.share({files:[archivo],title:nombre});
+        fin("Respaldo listo: "+cuantas); return}
+    }catch(e){
+      if(e&&e.name==="AbortError"){ fin("Exportación cancelada"); return}
+      // si compartir falla por otra razón, se intenta la descarga
+    }
+  }
   try{
-    const url=URL.createObjectURL(new Blob([texto],{type:"application/json"}));
+    const url=URL.createObjectURL(archivo||new Blob([texto],{type:"application/json"}));
     const a=document.createElement("a"); a.href=url; a.download=nombre;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),30000);
-    fin("Respaldo descargado: "+r.conteo.sesiones+" sesiones");
-  }catch(e){ fin("No se pudo descargar en este visor") }
+    fin("Respaldo descargado: "+cuantas);
+  }catch(e){ fin("No se pudo exportar en este navegador") }
+}
+
+/* ---------- importar respaldo ----------
+   Lee un JSON exportado por la app (de la versión artifact o de esta) y suma
+   lo que falte. No borra ni cambia nada de lo que ya tienes en el teléfono:
+   una sesión que ya está (mismo id) se deja como está, así importar dos veces
+   no duplica. Las rutinas base no se tocan. */
+function elegirRespaldo(){
+  if(importando) return;
+  let inp=document.getElementById("archivoRespaldo");
+  if(!inp){
+    inp=document.createElement("input"); inp.type="file"; inp.id="archivoRespaldo";
+    inp.accept="application/json,.json"; inp.hidden=true;
+    inp.addEventListener("change",()=>{ const f=inp.files&&inp.files[0]; inp.value=""; if(f) importarRespaldo(f) });
+    document.body.appendChild(inp);
+  }
+  inp.click();
+}
+async function importarRespaldo(archivo){
+  if(importando) return;
+  importando=true; if(vista==="historial"||vista==="inicio") render();
+  let msg;
+  try{
+    let datos;
+    try{ datos=JSON.parse(await archivo.text()) }catch(e){ throw new Error("formato") }
+    const r=await Almacen.importar(datos);
+    await cargar();
+    const pl=(n,a,b)=>n+" "+(n===1?a:b);
+    const partes=[];
+    partes.push(r.nuevas?pl(r.nuevas,"sesión nueva","sesiones nuevas"):"ninguna sesión nueva");
+    if(r.yaEstaban+r.distintas) partes.push(pl(r.yaEstaban+r.distintas,"ya estaba","ya estaban"));
+    if(r.rutinas) partes.push(pl(r.rutinas,"rutina","rutinas"));
+    if(r.ejercicios) partes.push(pl(r.ejercicios,"ejercicio","ejercicios"));
+    if(r.curso) partes.push("1 sesión a medias");
+    msg="Importado: "+partes.join(", ");
+    if(r.invalidas) msg+=". "+pl(r.invalidas,"sesión ilegible omitida","sesiones ilegibles omitidas");
+  }catch(e){
+    msg=e&&e.message==="formato"?"Ese archivo no es un respaldo de Pesas Enduro"
+      :e&&e.message==="version"?"Ese respaldo es de una versión más nueva de la app"
+      :"No se pudo importar. No se cambió nada";
+  }
+  importando=false; render(); avisar(msg,5000);
 }
 
 /* ---------- navegación hacia atrás ---------- */
@@ -1148,7 +1213,7 @@ document.addEventListener("pointerdown",ev=>{
 
 document.addEventListener("click",ev=>{
   if(!ev.target||!ev.target.closest) return;
-  const t=ev.target.closest("[data-ir],[data-abrir],[data-ok],[data-ver],[data-usar],[data-uniej],[data-copia],[data-borrarses],[data-saca],[data-mas],[data-menos],[data-add],[data-quita],[data-quitaSes],[data-sector],[data-nsector],[data-ntipo],[data-borrarej],[data-borrarRut],[data-editarRut],[data-copiarRut],[data-ocultarbase],[data-crear],[data-zona],#cancelar,#terminar,#addEj,#atras,#tema,#uni,#borrar,#volverSes,#ordenar,#finOrden,#guardarRut,#rutOk,#guardarCambios,#actualizarRut,#verRutinas,#crearRutina,#retomar,#restaurarBases,#irSesiones,#nuevoEjercicio,#guardarEj,#cancelarEj,#descartarCurso,#resetCortes,#exportar");
+  const t=ev.target.closest("[data-ir],[data-abrir],[data-ok],[data-ver],[data-usar],[data-uniej],[data-copia],[data-borrarses],[data-saca],[data-mas],[data-menos],[data-add],[data-quita],[data-quitaSes],[data-sector],[data-nsector],[data-ntipo],[data-borrarej],[data-borrarRut],[data-editarRut],[data-copiarRut],[data-ocultarbase],[data-crear],[data-zona],#cancelar,#terminar,#addEj,#atras,#tema,#uni,#borrar,#volverSes,#ordenar,#finOrden,#guardarRut,#rutOk,#guardarCambios,#actualizarRut,#verRutinas,#crearRutina,#retomar,#restaurarBases,#irSesiones,#nuevoEjercicio,#guardarEj,#cancelarEj,#descartarCurso,#resetCortes,#exportar,#importar");
   if(!t) return;
   if(t.id==="tema"){const r=document.documentElement;
     const oscuro=r.getAttribute("data-theme")==="dark"||(!r.getAttribute("data-theme")&&matchMedia("(prefers-color-scheme:dark)").matches);
@@ -1184,6 +1249,7 @@ document.addEventListener("click",ev=>{
   if(t.id==="finOrden"){reordenar=false;render();return}
   if(t.id==="atras"){ irAtras(); return}
   if(t.id==="exportar"){ exportarRespaldo(); return}
+  if(t.id==="importar"){ elegirRespaldo(); return}
   if(t.id==="volverSes"){
     if(!sesion){ vista="inicio"; render(); return}            // la biblioteca abierta para mirar
     if(!sesion.ejercicios.length&&!sesion.editando){avisar("Agrega al menos un ejercicio");return}
@@ -1366,9 +1432,10 @@ document.addEventListener("input",ev=>{
 
 /* ---------- arranque ---------- */
 render();
-contarCorte();
 pedirPersistencia();
 (async()=>{
+  await Almacen.listo;            // los datos vienen de IndexedDB: hay que esperar a que carguen
+  contarCorte();
   await cargar();
   render();
 })();
