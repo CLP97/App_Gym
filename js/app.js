@@ -547,7 +547,7 @@ function vRutinas(app){
       </div>`).join("")
     +(basesVisibles().length?"":`<div class="vacio" style="margin-top:4px">Sacaste todas las rutinas base de la lista.</div>`)
     +(basesOcultas.length?`<p class="aviso"><button id="restaurarBases"
-        style="background:none;border:1px solid var(--line);border-radius:7px;padding:8px 16px;color:var(--muted)"
+        style="background:none;border:1px solid var(--line);border-radius:var(--r2);padding:8px 16px;color:var(--muted)"
         >Restaurar ${basesOcultas.length} rutina${basesOcultas.length===1?"":"s"} base</button></p>`
       :`<p class="aviso">Copiar crea una versión tuya que sí puedes cambiar. La base en sí nunca se modifica.</p>`)
     +`<div class="sec-lbl">Sesiones guardadas</div>
@@ -598,11 +598,11 @@ function vInicio(app){
         <h2 style="font-size:18px">Biblioteca</h2>
         <p>${cuentaBiblioteca()} ejercicios por sector, con su tip y tu último peso</p></button>
     </div>
-    <p class="aviso">Unidad por defecto: <button id="uni" style="background:none;border:1px solid var(--line);border-radius:6px;padding:3px 10px;font-weight:600">${unidad}</button><br>
+    <p class="aviso">Unidad por defecto: <button id="uni" style="background:none;border:1px solid var(--line);border-radius:var(--r2);padding:3px 10px;font-weight:600">${unidad}</button><br>
     Cada serie se puede cambiar por separado. Esta es la unidad de las series nuevas y la que usa la progresión.</p>
     ${cortesTotal()?`<p class="aviso" style="margin-top:10px">La app se cerró sola <b style="color:var(--accent)">${cortesTotal()}</b> ${
       cortesTotal()===1?"vez":"veces"} a mitad de una sesión.
-      <button id="resetCortes" style="background:none;border:1px solid var(--line);border-radius:6px;padding:3px 10px;color:var(--muted);margin-left:6px">Reiniciar</button></p>`:""}`;
+      <button id="resetCortes" style="background:none;border:1px solid var(--line);border-radius:var(--r2);padding:3px 10px;color:var(--muted);margin-left:6px">Reiniciar</button></p>`:""}`;
 }
 
 function vSesion(app,bin){
@@ -622,7 +622,7 @@ function vSesion(app,bin){
   app.innerHTML=(edit
       ?`<div style="height:14px"></div>
          <input id="rutNom" data-nom="1" value="${esc(sesion.nombre)}" autocomplete="off" enterkeyhint="done" aria-label="Nombre de la rutina"
-         style="width:100%;background:var(--surf2);border:1px solid var(--line);border-radius:9px;color:var(--fg);
+         style="width:100%;background:var(--surf2);border:1px solid var(--line);border-radius:var(--r2);color:var(--fg);
          padding:12px 13px;font-family:var(--f-disp);font-size:22px">
          <p style="font-size:11.5px;color:var(--muted);margin:6px 0 12px">Al terminar de escribir el nombre, la tecla de confirmar del teclado guarda la rutina.</p>`
       :"<div style='height:14px'></div>")
@@ -642,7 +642,7 @@ function vSesion(app,bin){
       <h3 style="font-size:17px">Nombre de la rutina</h3>
       <div style="display:flex;gap:7px;margin-top:9px">
         <input id="rutN" value="${esc(nombreSugerido())}" autocomplete="off"
-          style="flex:1;min-width:0;background:var(--surf2);border:1px solid var(--line);border-radius:7px;color:var(--fg);padding:11px;font-family:var(--f-body);font-size:15px">
+          style="flex:1;min-width:0;background:var(--surf2);border:1px solid var(--line);border-radius:var(--r2);color:var(--fg);padding:11px;font-family:var(--f-body);font-size:15px">
         <button class="btn" id="rutOk" style="flex:0 0 auto;padding:11px 16px;font-size:17px">Guardar</button></div>
       <p style="font-size:12px;color:var(--muted);margin:9px 0 0;line-height:1.45">Guarda los ${sesion.ejercicios.length} ejercicios en el orden actual con su número de series. No guarda pesos ni repeticiones.</p>
      </div>`:"");
@@ -848,13 +848,13 @@ function vDetalle(app){
       <h3 style="font-size:17px">Guardar como rutina</h3>
       <div style="display:flex;gap:7px;margin-top:9px">
         <input id="rutN" value="${esc(s.nombre)}" autocomplete="off" enterkeyhint="done"
-          style="flex:1;min-width:0;background:var(--surf2);border:1px solid var(--line);border-radius:7px;color:var(--fg);padding:11px;font-family:var(--f-body);font-size:15px">
+          style="flex:1;min-width:0;background:var(--surf2);border:1px solid var(--line);border-radius:var(--r2);color:var(--fg);padding:11px;font-family:var(--f-body);font-size:15px">
         <button class="btn" id="rutOk" style="flex:0 0 auto;padding:11px 16px;font-size:17px">Guardar</button></div>
       <p style="font-size:12px;color:var(--muted);margin:9px 0 0;line-height:1.45">Quedará en tus rutinas con ${hechos.length} ejercicio${hechos.length===1?"":"s"} y las series que marcaste.</p>
      </div>`:""}
     <p class="aviso" style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
-      ${hechos.length?`<button id="guardarRut" style="background:none;border:1px solid var(--${panelRut?"accent":"line"});border-radius:7px;padding:8px 16px;color:var(--${panelRut?"accent":"fg"})">${panelRut?"Cancelar":"Guardar como rutina"}</button>`:""}
-      <button id="borrar" class="descartar${borrarDetArmado?" peligro":""}" style="border-radius:7px;padding:8px 16px"
+      ${hechos.length?`<button id="guardarRut" style="background:none;border:1px solid var(--${panelRut?"accent":"line"});border-radius:var(--r2);padding:8px 16px;color:var(--${panelRut?"accent":"fg"})">${panelRut?"Cancelar":"Guardar como rutina"}</button>`:""}
+      <button id="borrar" class="descartar${borrarDetArmado?" peligro":""}" style="border-radius:var(--r2);padding:8px 16px"
         aria-label="${borrarDetArmado?"Confirmar: borrar esta sesión":"Borrar esta sesión"}">${borrarDetArmado?"¿Seguro? Toca otra vez":"Borrar esta sesión"}</button></p>`;
 }
 
@@ -1023,7 +1023,7 @@ function vZonas(app,bin){
       <h3 style="font-size:17px">Nombre de la rutina</h3>
       <div style="display:flex;gap:7px;margin-top:9px">
         <input id="rutN" value="${esc(nombreSugerido())}" autocomplete="off" enterkeyhint="done"
-          style="flex:1;min-width:0;background:var(--surf2);border:1px solid var(--line);border-radius:7px;color:var(--fg);padding:11px;font-family:var(--f-body);font-size:15px">
+          style="flex:1;min-width:0;background:var(--surf2);border:1px solid var(--line);border-radius:var(--r2);color:var(--fg);padding:11px;font-family:var(--f-body);font-size:15px">
         <button class="btn" id="rutOk" style="flex:0 0 auto;padding:11px 16px;font-size:17px">Guardar</button></div>
       <p style="font-size:12px;color:var(--muted);margin:9px 0 0;line-height:1.45">${enSesion
         ?"Guarda estos "+enSesion+" ejercicios como rutina para repetirla cuando quieras."
@@ -1056,7 +1056,7 @@ function vBiblioteca(app,bin){
   const hay=new Set(BIBLIOTECA.flatMap(([,ls])=>ls.map(([,,m])=>m)));
   app.innerHTML=`<div style="height:12px"></div>
     <input id="busca" placeholder="Buscar ejercicio" value="${esc(busqueda)}" autocomplete="off"
-      style="width:100%;background:var(--surf2);border:1px solid var(--line);border-radius:9px;color:var(--fg);padding:12px 13px;font-family:var(--f-body);font-size:15px">
+      style="width:100%;background:var(--surf2);border:1px solid var(--line);border-radius:var(--r2);color:var(--fg);padding:12px 13px;font-family:var(--f-body);font-size:15px">
     <div class="chips">
       <button class="chip ${filtroSector?"":"on"}" data-sector="">Todo</button>
       ${SECTORES.filter(s=>hay.has(s)).map(s=>`<button class="chip ${filtroSector===s?"on":""}" data-sector="${esc(s)}">${esc(s)}</button>`).join("")}
@@ -1064,7 +1064,7 @@ function vBiblioteca(app,bin){
     ${nuevoEj?`<div class="prog" style="margin-top:8px">
       <h3 style="font-size:17px">Nuevo ejercicio</h3>
       <input id="nuevoNom" value="${esc(nuevoEj.n)}" placeholder="Nombre del ejercicio" autocomplete="off"
-        style="width:100%;margin-top:9px;background:var(--surf2);border:1px solid var(--line);border-radius:9px;color:var(--fg);padding:11px 12px;font-family:var(--f-body);font-size:15px">
+        style="width:100%;margin-top:9px;background:var(--surf2);border:1px solid var(--line);border-radius:var(--r2);color:var(--fg);padding:11px 12px;font-family:var(--f-body);font-size:15px">
       <p style="font-size:12px;color:var(--muted);margin:11px 0 7px">¿Qué parte del cuerpo trabaja?</p>
       <div class="chips" style="margin:0">
         ${SECTORES.map(s=>`<button class="chip ${nuevoEj.m===s?"on":""}" data-nsector="${esc(s)}">${esc(s)}</button>`).join("")}
@@ -1078,7 +1078,7 @@ function vBiblioteca(app,bin){
       </div>
       <div style="display:flex;gap:7px;margin-top:12px">
         <button class="btn" id="guardarEj" style="flex:1;padding:11px;font-size:17px">Guardar${mirando?"":" y agregar"}</button>
-        <button id="cancelarEj" style="flex:0 0 auto;background:none;border:1px solid var(--line);border-radius:9px;padding:11px 15px;color:var(--muted)">Cancelar</button>
+        <button id="cancelarEj" style="flex:0 0 auto;background:none;border:1px solid var(--line);border-radius:var(--r2);padding:11px 15px;color:var(--muted)">Cancelar</button>
       </div></div>`
     :`<div style="display:flex;gap:7px;margin-top:8px">
       <button class="chip crea" id="nuevoEjercicio" style="flex:1;text-align:center;padding:11px"
