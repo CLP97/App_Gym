@@ -35,6 +35,24 @@ const RUTINAS={
   libre:{nombre:"Sesión libre",sub:"Sin rutina guardada",ejercicios:[]}
 };
 const SERIES=o=>{const m=String(o).match(/^(\d+)×/);return m?+m[1]:3};
+
+/* ---------- objetivo y descanso de cada ejercicio ----------
+   Las rutinas base traen series×reps (o) y descanso en segundos (d). Las copias
+   y las rutinas propias antiguas guardaron solo «4×»: lo que falte se toma del
+   mismo ejercicio en las rutinas base (primero las largas). Sin dato: 90 s. */
+const DESCANSO_STD=90;
+const BASE_EJ={};
+["s1","s2","s1c","s2c"].forEach(k=>RUTINAS[k].ejercicios.forEach(e=>{ if(!BASE_EJ[e.n]) BASE_EJ[e.n]=e }));
+const repsDe=o=>{const m=String(o||"").match(/×\s*(.+)$/); return m?m[1].trim():""};
+function objetivoDe(e){
+  const reps=repsDe(e.o)||(BASE_EJ[e.n]?repsDe(BASE_EJ[e.n].o):"");
+  const n=/^\d+×/.test(String(e.o||""))?SERIES(e.o):(e.sets?e.sets.length:3);
+  return reps?n+"×"+reps:n+" serie"+(n===1?"":"s");
+}
+const descansoDe=e=>e&&e.d>0?+e.d:(e&&BASE_EJ[e.n]&&BASE_EJ[e.n].d)||DESCANSO_STD;
+const mmss=t=>{t=Math.max(0,Math.round(t)); return Math.floor(t/60)+":"+String(t%60).padStart(2,"0")};
+/* al guardar una rutina se conservan las reps del objetivo y el descanso */
+const ejDeRutina=(e,n)=>{const r={n:e.n,o:n+"×"+repsDe(e.o),c:e.c||TIPO.p}; if(e.d>0) r.d=+e.d; return r};
 const UNI={peso:"",reps:"reps",seg:"seg",metros:"m"};
 const etiqueta=c=>c==="peso"?unidad:UNI[c];
 
@@ -287,7 +305,7 @@ function leerCurso(){
 async function guardarRutina(nombre,lista){
   const src=lista||(sesion?sesion.ejercicios:[]);     // una sesión en curso, o una ya guardada
   const r={id:"r"+Date.now(),nombre:nombre,ts:Date.now(),
-    ejercicios:src.map(e=>({n:e.n,o:((e.sets&&e.sets.length)||3)+"×",c:e.c||TIPO.p}))};
+    ejercicios:src.map(e=>ejDeRutina(e,(e.sets&&e.sets.length)||3))};
   rutinasPropias.unshift(r); rutinasPropias.forEach((x,i)=>{x.orden=i}); lsRut(rutinasPropias);
   avisar("Rutina «"+nombre+"» guardada");
 }
@@ -303,7 +321,7 @@ function abrirEditor(id){
 async function copiarRutina(k){
   const r=RUTINAS[k]; if(!r) return;
   const nr={id:"r"+Date.now(),nombre:r.nombre+" (copia)",ts:Date.now(),
-    ejercicios:r.ejercicios.map(e=>({n:e.n,o:e.o,c:e.c}))};
+    ejercicios:r.ejercicios.map(e=>({n:e.n,o:e.o,c:e.c,d:e.d}))};
   rutinasPropias.unshift(nr); rutinasPropias.forEach((x,i)=>{x.orden=i}); lsRut(rutinasPropias);
   abrirEditor(nr.id);
 }
@@ -312,7 +330,7 @@ async function guardarCambios(){
   const el=document.getElementById("rutNom");
   const nom=((el?el.value:sesion.nombre)||"").trim()||sesion.nombre||"Rutina";
   const r={...rutinasPropias[i],nombre:nom,
-    ejercicios:sesion.ejercicios.map(e=>({n:e.n,o:e.sets.length+"×",c:e.c}))};
+    ejercicios:sesion.ejercicios.map(e=>ejDeRutina(e,e.sets.length))};
   rutinasPropias[i]=r; lsRut(rutinasPropias);
   if(!sesion.ejercicios.length){                 // rutina sin ejercicios: se guarda y sigues aquí
     sesion.nombre=nom; sesion.guardada=true; render();
@@ -337,7 +355,7 @@ function rutinaDifiere(){
 async function actualizarRutinaDesdeSesion(){
   const base=rutinaDeSesion(); if(!base) return;
   const i=rutinasPropias.findIndex(x=>x.id===base.id);
-  const r={...base,ejercicios:sesion.ejercicios.map(e=>({n:e.n,o:e.sets.length+"×",c:e.c}))};
+  const r={...base,ejercicios:sesion.ejercicios.map(e=>ejDeRutina(e,e.sets.length))};
   rutinasPropias[i]=r; lsRut(rutinasPropias);
   render(); avisar("«"+r.nombre+"» actualizada");
 }
@@ -516,6 +534,8 @@ function render(){
       try{ if(selA!=null&&n.setSelectionRange) n.setSelectionRange(selA,selB) }catch(err){}
     }}
   guardarCurso();
+  pintarDescanso(true);
+  pantallaEncendida();
   if(typeof marcarHistorial==="function") marcarHistorial();
 }
 
@@ -746,7 +766,7 @@ function tarjetaEj(e,i){
       <button class="ej-tap" data-abrir="${i}">
         <span class="ej-n num">${listo?"✓":i+1}</span>
         <span class="ej-txt"><strong>${esc(e.n)}</strong>
-          <span class="ej-meta">${esc(tip(e.n))}</span>
+          <span class="ej-plan num"><b>${esc(objetivoDe(e))}</b> · descanso ${mmss(descansoDe(e))}</span>
           ${prev?`<span class="ej-ult">Última vez <b>${esc(resumenSets(prev.sets))}</b> · ${fechaCorta(prev.fecha)}</span>`:""}</span>
       </button>
       ${e.c.includes("peso")?`<button class="uni-ej" data-uniej="${i}"
@@ -754,6 +774,7 @@ function tarjetaEj(e,i){
       ${figura(e.n)}
     </div>
     ${e.abierto?`<div class="ej-cuerpo">
+      <p class="ej-tip">${esc(tip(e.n))}</p>
       <div class="prev-cab"><i></i><b style="width:${e.c.length*36+(e.c.length-1)*3}px">Antes</b><i style="width:26px"></i><span>Esta vez</span></div>
       ${e.sets.map((s,j)=>filaSerie(e,s,i,j)).join("")}
       <div class="serie-btns">
@@ -1540,8 +1561,11 @@ document.addEventListener("click",ev=>{
       }
       tickArmado=null;
       s.ok=true;
+      iniciarDescanso(e,j);
     } else {
       e.sets.forEach((x,k)=>{ if(k>=j) x.ok=false });        // al reabrir una, se reabren las siguientes
+      const dc=sesion.descanso;                               // el descanso de una serie reabierta ya no corre
+      if(dc&&dc.n===e.n&&dc.j>=j) sesion.descanso=null;
     }
     render(); return}
 });
@@ -1572,6 +1596,106 @@ document.addEventListener("input",ev=>{
     guardarCurso(); return}
   if(el.dataset.nota!=null){sesion.ejercicios[+el.dataset.nota].nota=el.value; guardarCurso()}
 });
+
+/* ---------- temporizador de descanso ----------
+   Parte al marcar ✓ con el descanso del ejercicio. Guarda la hora de término
+   (no una cuenta): así sigue bien aunque la app se recargue, se pause o el
+   teléfono la deje en segundo plano. Vive en la sesión en curso, nunca en el historial. */
+let descFin=null;                    // {n,j,hasta}: aviso de «terminó» que se muestra unos segundos
+let audioCtx=null;
+function iniciarDescanso(e,j){
+  const total=descansoDe(e);
+  sesion.descanso={n:e.n,j:j,total:total,fin:Date.now()+total*1000};
+  descFin=null;
+  if(!navigator.vibrate&&!audioCtx){            // sin vibración (iPhone): un pitido; el audio se habilita con este toque
+    try{ const A=window.AudioContext||window.webkitAudioContext; if(A) audioCtx=new A() }catch(err){}
+  }
+  try{ if(audioCtx&&audioCtx.state==="suspended") audioCtx.resume() }catch(err){}
+}
+function avisarFinDescanso(){
+  try{ if(navigator.vibrate&&navigator.vibrate([300,150,300,150,600])) return }catch(err){}
+  try{
+    if(!audioCtx) return;
+    [0,0.35,0.7].forEach((t,k)=>{
+      const o=audioCtx.createOscillator(), g=audioCtx.createGain(), t0=audioCtx.currentTime+t;
+      o.frequency.value=k===2?1320:880; o.connect(g); g.connect(audioCtx.destination);
+      g.gain.setValueAtTime(0.0001,t0); g.gain.exponentialRampToValueAtTime(0.4,t0+0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001,t0+0.25); o.start(t0); o.stop(t0+0.3);
+    });
+  }catch(err){}
+}
+const descVisible=()=>sesionViva(sesion)&&(vista==="sesion"||vista==="biblioteca")&&!finArmado;
+let descClave="";
+function pintarDescanso(forzar){
+  const caja=document.getElementById("descanso"); if(!caja) return;
+  const d=sesion&&sesion.descanso, ahora=Date.now();
+  if(d&&ahora>=d.fin){                                   // terminó
+    const atraso=ahora-d.fin;
+    sesion.descanso=null; guardarCurso();
+    if(atraso<5*60*1000){                                // si volviste mucho después, no hay nada que avisar
+      descFin={n:d.n,j:d.j,hasta:ahora+6000};
+      if(atraso<4000&&document.visibilityState==="visible") avisarFinDescanso();
+    }
+  }
+  if(descFin&&(ahora>=descFin.hasta||(sesion&&sesion.descanso))) descFin=null;
+  const ver=descVisible()&&!!(sesion.descanso||descFin);
+  caja.hidden=!ver; document.body.classList.toggle("con-desc",ver);
+  if(!ver){ descClave=""; return }
+  const dd=sesion.descanso;
+  const clave=dd?"c|"+dd.n+"|"+dd.j:"f|"+descFin.n;
+  if(clave!==descClave||forzar){
+    descClave=clave;
+    caja.className="descanso"+(dd?"":" fin");
+    caja.innerHTML=dd
+      ?`<div class="desc-in">
+          <div class="desc-t"><span class="desc-lbl">Descanso · ${esc(dd.n)} · serie ${dd.j+1}</span>
+            <span class="desc-num num" id="descNum" role="timer" aria-live="off"></span></div>
+          <button class="desc-b" data-desc="-15" aria-label="Quitar 15 segundos">−15</button>
+          <button class="desc-b" data-desc="15" aria-label="Sumar 15 segundos">+15</button>
+          <button class="desc-b desc-x" data-desc="x">Saltar</button>
+        </div><div class="desc-barra"><i id="descBarra"></i></div>`
+      :`<div class="desc-in"><div class="desc-t"><span class="desc-lbl">Descanso terminado</span>
+          <span class="desc-num num">A la serie</span></div>
+          <button class="desc-b desc-x" data-desc="x">OK</button></div>`;
+  }
+  if(dd){
+    const resta=(dd.fin-ahora)/1000;
+    const n=document.getElementById("descNum"), b=document.getElementById("descBarra");
+    if(n) n.textContent=mmss(Math.ceil(resta));
+    if(b) b.style.width=Math.max(0,Math.min(100,resta/dd.total*100))+"%";
+  }
+}
+document.getElementById("descanso").addEventListener("click",ev=>{
+  const b=ev.target.closest&&ev.target.closest("[data-desc]"); if(!b||!sesion) return;
+  const v=b.dataset.desc, d=sesion.descanso;
+  if(v==="x"){ sesion.descanso=null; descFin=null }
+  else if(d){
+    d.fin+=(+v)*1000;
+    d.total=Math.max(d.total,Math.ceil((d.fin-Date.now())/1000));
+    if(d.fin<=Date.now()+1000){ sesion.descanso=null; descFin=null }   // restar hasta cero es saltarlo, sin alarma
+  }
+  guardarCurso(); pintarDescanso(true);
+});
+setInterval(()=>pintarDescanso(false),250);
+
+/* pantalla encendida mientras hay una sesión abierta (si el navegador lo permite) */
+let wakeLock=null, pidiendoLuz=false;
+async function pantallaEncendida(){
+  const quiere=sesionViva(sesion)&&document.visibilityState==="visible";
+  if(!("wakeLock" in navigator)) return;
+  if(quiere&&!wakeLock&&!pidiendoLuz){
+    pidiendoLuz=true;
+    try{
+      wakeLock=await navigator.wakeLock.request("screen");
+      wakeLock.addEventListener("release",()=>{ wakeLock=null });
+    }catch(err){ wakeLock=null }
+    pidiendoLuz=false;
+    if(!sesionViva(sesion)) pantallaEncendida();          // se cerró la sesión mientras se pedía
+  } else if(!quiere&&wakeLock){
+    const w=wakeLock; wakeLock=null; try{ await w.release() }catch(err){}
+  }
+}
+document.addEventListener("visibilitychange",()=>{ pintarDescanso(false); pantallaEncendida() });
 
 /* ---------- arranque ---------- */
 render();
