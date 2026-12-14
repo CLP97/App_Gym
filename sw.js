@@ -4,7 +4,7 @@
 
    Al publicar un cambio, sube VERSION: el teléfono baja la versión nueva la
    próxima vez que tenga señal y la usa desde la siguiente apertura. */
-const VERSION = "2026-12-14.8";
+const VERSION = "2026-12-14.9";
 const CACHE = "pesas-enduro-" + VERSION;
 const ARCHIVOS = [
   "./",

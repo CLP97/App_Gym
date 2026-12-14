@@ -728,8 +728,8 @@ function tarjetaEj(e,i){
     </div>
     ${e.abierto?`<div class="ej-cuerpo">
       <p class="ej-tip">${esc(tip(e.n))}</p>
-      <div class="prev-cab"><i></i><b style="width:calc(var(--pw) * ${e.c.length} + ${(e.c.length-1)*3}px)">Antes</b><i style="width:44px"></i><span>${
-        e.c.map(c=>`<em>${c==="peso"?uniEj(e):etiqueta(c)}</em>`).join("")}</span><i style="width:48px"></i></div>
+      <div class="prev-cab"><i></i><b style="width:calc(${e.c.map(c=>c==="peso"?"var(--pwp)":"var(--pw)").join(" + ")} + ${(e.c.length-1)*3}px)">Antes</b><i style="width:44px"></i><span>${
+        e.c.map(c=>`<em class="f-${c}">${c==="peso"?uniEj(e):etiqueta(c)}</em>`).join("")}</span><i style="width:48px"></i></div>
       ${e.sets.map((s,j)=>filaSerie(e,s,i,j)).join("")}
       <div class="serie-btns">
         <button data-menos="${i}" class="${armado("menos:"+i)?"peligro":""}" ${e.sets.length<=1?"disabled":""}>− Serie</button>
@@ -750,10 +750,10 @@ function filaSerie(e,s,i,j){
       const crudo=p?p[c]:null, hay=crudo!=null&&crudo!=="";
       if(c==="peso"&&hay){               // el peso de antes, en la unidad que usas ahora
         const pu=uniDe(p), su=uniDe(s), conv=pu!==su, v=pesoEn(crudo,pu,su);
-        return `<button class="prev num${conv?" conv":""}" data-usar="${i}|${j}|${c}" ${bloq?"disabled":""}
+        return `<button class="prev f-peso num${conv?" conv":""}${String(v).length>4?" largo":""}" data-usar="${i}|${j}|${c}" ${bloq?"disabled":""}
           aria-label="${bloq?"Cierra primero la serie "+j:"Usar "+esc(v)+" "+su+(conv?" ("+esc(crudo)+" "+pu+" la vez anterior)":" de la vez anterior")}"
           ><span>${esc(v)}</span><small>${conv?esc(crudo)+" "+pu:pu}</small></button>`}
-      return `<button class="prev num" data-usar="${i}|${j}|${c}" ${hay&&!bloq?"":"disabled"}
+      return `<button class="prev f-${c} num${hay&&String(crudo).length>4?" largo":""}" data-usar="${i}|${j}|${c}" ${hay&&!bloq?"":"disabled"}
         aria-label="${bloq?"Cierra primero la serie "+j:hay?"Usar "+esc(crudo)+" "+etiq(c)+" de la vez anterior":"Sin registro anterior de "+etiq(c)}"
         >${hay?esc(crudo):"–"}</button>`}).join("")}</div>
     ${j>0?(()=>{const a=e.sets[j-1], lleno=e.c.some(c=>a[c]!=null&&String(a[c]).trim()!=="");
@@ -761,7 +761,7 @@ function filaSerie(e,s,i,j){
         aria-label="Repetir la serie ${j} de esta sesión">↑</button>`})()
       :`<span class="cop-hueco" aria-hidden="true"></span>`}
     <div class="ahora">${e.c.map(c=>{const otra=c==="peso"&&uniDe(s)!==uniEj(e);
-      return `<div class="campo${otra?" otra":""}">
+      return `<div class="campo f-${c}${otra?" otra":""}">
       <input type="text" inputmode="decimal" autocomplete="off" id="c-${i}-${j}-${c}" ${bloq?"disabled":""}
         data-in="${i}|${j}|${c}" value="${s[c]??""}" placeholder="–" aria-label="${c==="peso"?"peso en "+uniDe(s):etiq(c)}, serie ${j+1}">
       ${otra?`<span>${uniDe(s)}</span>`:""}</div>`}).join("")}</div>
