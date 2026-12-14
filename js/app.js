@@ -56,42 +56,6 @@ const ejDeRutina=(e,n)=>{const r={n:e.n,o:n+"×"+repsDe(e.o),c:e.c||TIPO.p}; if(
 const UNI={peso:"",reps:"reps",seg:"seg",metros:"m"};
 const etiqueta=c=>c==="peso"?unidad:UNI[c];
 
-/* dibujos esquemáticos, 48×48, originales */
-const FIG={
-"Salto al cajón":`<rect class="eq" x="27" y="29" width="17" height="15" rx="1"/><circle class="hd" cx="13" cy="11" r="3"/><path class="s" d="M13 14 L15 23M14 17 L7 13M15 23 L21 26 L19 32M15 23 L20 31"/><path class="gr" d="M20 17 q7 -6 12 -1"/>`,
-"Sentadilla goblet":`<circle class="hd" cx="17" cy="9" r="3"/><path class="s" d="M17 12 L20 25M20 25 L31 27 L30 44M25 44 L35 44M17 14 L12 18 L14 22"/><rect class="eqf" x="13" y="15" width="9" height="8" rx="2"/>`,
-"Peso muerto rumano":`<circle class="hd" cx="10" cy="14" r="3"/><path class="s" d="M13 15 L27 20M27 20 L30 31 L29 44M24 44 L34 44M21 18 L22 31"/><path class="eq" d="M15 32 L29 32"/>`,
-"Press inclinado mancuernas":`<path class="gr" d="M11 40 L31 24"/><circle class="hd" cx="12" cy="24" r="3"/><path class="s" d="M15 26 L28 36 L23 44M17 27 L18 16M24 32 L25 20"/><path class="eq" d="M13 15 L23 15M20 19 L30 19"/>`,
-"Press militar mancuernas":`<circle class="hd" cx="24" cy="16" r="3.2"/><path class="s" d="M24 19 L24 32M24 32 L19 44M24 32 L29 44M24 22 L17 20 L17 12M24 22 L31 20 L31 12"/><rect class="eqf" x="12" y="7" width="10" height="4.5" rx="1.5"/><rect class="eqf" x="26" y="7" width="10" height="4.5" rx="1.5"/>`,
-"Fondos":`<path class="gr" d="M11 24 L11 44M37 24 L37 44"/><path class="eq" d="M8 23 L40 23"/><circle class="hd" cx="24" cy="15" r="3"/><path class="s" d="M24 18 L24 30M24 30 L20 38 L26 40M24 21 L15 23M24 21 L33 23"/>`,
-"Tríceps en polea":`<path class="eq" d="M30 4 L30 21"/><circle class="hd" cx="17" cy="13" r="3"/><path class="s" d="M17 16 L19 29M19 29 L15 44M19 29 L24 44M19 19 L25 24 L29 21"/>`,
-"Pallof press":`<path class="gr" d="M43 8 L43 32"/><path class="eq" d="M33 19 L43 19"/><circle class="hd" cx="21" cy="12" r="3"/><path class="s" d="M21 15 L21 29M21 29 L16 44M21 29 L26 44M21 19 L33 19"/>`,
-"Sentadilla búlgara":`<rect class="gr" x="29" y="29" width="15" height="3" rx="1"/><circle class="hd" cx="16" cy="11" r="3"/><path class="s" d="M16 14 L17 26M17 26 L14 35 L14 44M10 44 L19 44M17 26 L27 31 L33 29"/>`,
-"Puente glúteo 1 pierna":`<path class="gr" d="M4 44 L44 44"/><circle class="hd" cx="9" cy="37" r="3"/><path class="s" d="M12 36 L23 28M23 28 L27 37 L25 44M23 28 L37 23"/>`,
-"Jalón al pecho":`<path class="eq" d="M13 7 L35 7"/><path class="gr" d="M24 7 L24 3M19 33 L35 33"/><circle class="hd" cx="23" cy="18" r="3"/><path class="s" d="M23 21 L24 32M23 23 L16 10M23 23 L31 10M24 32 L18 37 L18 44"/>`,
-"Remo bajo":`<path class="gr" d="M38 14 L38 34"/><path class="eq" d="M26 24 L38 24"/><circle class="hd" cx="13" cy="16" r="3"/><path class="s" d="M13 19 L15 31M15 31 L29 33 L35 28M14 22 L26 24"/>`,
-"Rueda abdominal":`<path class="gr" d="M4 44 L44 44"/><circle class="eq" cx="36" cy="38" r="6"/><circle class="hd" cx="11" cy="29" r="3"/><path class="s" d="M14 30 L24 34M24 34 L22 43M14 30 L30 36"/>`,
-"Farmer's carry":`<circle class="hd" cx="24" cy="11" r="3.2"/><path class="s" d="M24 14 L24 28M24 28 L19 41M24 28 L29 41M24 17 L17 18 L17 28M24 17 L31 18 L31 28"/><rect class="eqf" x="12" y="28" width="10" height="4.5" rx="1.5"/><rect class="eqf" x="26" y="28" width="10" height="4.5" rx="1.5"/>`,
-"Plancha lateral":`<path class="gr" d="M4 43 L44 43"/><circle class="hd" cx="11" cy="21" r="3"/><path class="s" d="M14 23 L39 39M14 23 L12 33 L9 43M16 19 L17 9"/>`,
-"Sentadilla isométrica":`<path class="eq" d="M31 13 L40 13"/><circle class="hd" cx="17" cy="12" r="3"/><path class="s" d="M17 15 L22 26M22 26 L31 29 L29 43M25 43 L35 43M18 18 L25 21 L31 15"/>`,
-"Dominadas":`<path class="eq" d="M10 7 L38 7"/><circle class="hd" cx="24" cy="18" r="3"/><path class="s" d="M24 21 L24 33M24 33 L20 43M24 33 L28 43M24 22 L17 9M24 22 L31 9"/>`,
-"Colgado en barra":`<path class="eq" d="M10 7 L38 7"/><circle class="hd" cx="24" cy="17" r="3"/><path class="s" d="M24 20 L24 36M24 36 L21 44M24 36 L27 44M24 20 L21 9M24 20 L27 9"/>`,
-"Press banca":`<rect class="gr" x="8" y="31" width="32" height="3" rx="1"/><circle class="hd" cx="12" cy="26" r="3"/><path class="s" d="M15 28 L30 30 L34 42M18 28 L18 19M28 29 L28 19"/><path class="eq" d="M12 17 L34 17"/>`,
-"Remo con barra":`<circle class="hd" cx="11" cy="15" r="3"/><path class="s" d="M14 16 L28 21M28 21 L31 32 L30 44M25 44 L35 44M21 19 L21 27"/><path class="eq" d="M14 28 L28 28"/>`,
-"Curl barra Z":`<circle class="hd" cx="24" cy="12" r="3.2"/><path class="s" d="M24 15 L24 31M24 31 L20 44M24 31 L28 44M24 18 L18 27 L20 21M24 18 L30 27 L28 21"/><path class="eq" d="M17 20 L31 20"/>`,
-"Elevaciones laterales":`<circle class="hd" cx="24" cy="12" r="3.2"/><path class="s" d="M24 15 L24 31M24 31 L20 44M24 31 L28 44M24 18 L13 20M24 18 L35 20"/><rect class="eqf" x="5" y="18" width="9" height="4.5" rx="1.5"/><rect class="eqf" x="34" y="18" width="9" height="4.5" rx="1.5"/>`,
-"Plancha frontal":`<path class="gr" d="M4 43 L44 43"/><circle class="hd" cx="11" cy="25" r="3"/><path class="s" d="M14 27 L39 38M14 27 L12 36 L8 43M39 38 L41 43M25 32 L23 43"/>`,
-"Hip thrust":`<rect class="gr" x="4" y="26" width="13" height="3" rx="1"/><circle class="hd" cx="10" cy="22" r="3"/><path class="s" d="M13 24 L26 28M26 28 L33 37 L32 44M28 44 L38 44"/><path class="eq" d="M21 26 L31 26"/>`,
-"Zancadas caminando":`<circle class="hd" cx="20" cy="10" r="3"/><path class="s" d="M20 13 L21 25M21 25 L32 31 L31 43M27 43 L37 43M21 25 L13 34 L10 43M7 43 L16 43"/>`,
-"Prensa":`<path class="gr" d="M5 38 L22 38"/><circle class="hd" cx="10" cy="31" r="3"/><path class="s" d="M13 32 L24 34M24 34 L32 27 L38 31"/><path class="eq" d="M34 17 L44 33"/>`,
-"Mariposa (pec deck)":`<path class="eq" d="M11 18 L11 32M37 18 L37 32"/><circle class="hd" cx="24" cy="11" r="3.4"/><path class="s" d="M24 15 L24 32M24 19 C18 19 15 22 15 26M24 19 C30 19 33 22 33 26"/><path class="gr" d="M14 38 L34 38"/>`,
-"Mariposa inversa (pec deck)":`<path class="eq" d="M16 33 L32 33"/><circle class="hd" cx="24" cy="11" r="3.4"/><path class="s" d="M24 15 L24 30M24 19 C18 19 14 21 11 25M24 19 C30 19 34 21 37 25"/><path class="gr" d="M14 39 L34 39"/>`,
-"Cruce de poleas":`<path class="eq" d="M7 8 L19 22M41 8 L29 22"/><circle class="hd" cx="24" cy="13" r="3.4"/><path class="s" d="M24 17 L24 31M24 20 L19 22M24 20 L29 22M24 31 L20 41M24 31 L28 41"/><path class="gr" d="M13 43 L35 43"/>`,
-"Curl en polea baja":`<path class="gr" d="M7 42 L41 42"/><circle class="eqf" cx="12" cy="38" r="3"/><path class="eq" d="M12 35 L27 23"/><circle class="hd" cx="28" cy="11" r="3.4"/><path class="s" d="M28 15 L28 30M28 30 L24 42M28 30 L32 42M28 19 L24 25 L27 23"/>`,
-"Flexión de cadera en polea":`<path class="gr" d="M6 42 L42 42"/><circle class="eqf" cx="10" cy="38" r="3"/><path class="eq" d="M10 35 L22 21"/><circle class="hd" cx="31" cy="11" r="3.4"/><path class="s" d="M31 15 L29 28M29 28 L33 42M29 28 L20 27 L22 21"/>`,
-"_":`<circle class="eqf" cx="11" cy="24" r="5"/><circle class="eqf" cx="37" cy="24" r="5"/><path class="eq" d="M16 24 L32 24"/>`
-};
-
 /* biblioteca: p=peso+reps, r=reps, s=segundos, d=peso+metros */
 const TIPO={p:P,r:R,s:S,d:D};
 const BIBLIOTECA=[
@@ -239,19 +203,8 @@ const TIP={
 "Elevación de rodillas en paralelas":"Sube sin balancearte, baja lento"
 };
 const tip=n=>TIP[n]||"Controla la bajada y evita el impulso";
-const figura=n=>`<span class="fig" aria-hidden="true"><svg viewBox="0 0 48 48"><g data-fit="${esc(n)}">${FIG[n]||FIG._}</g></svg></span>`;
-/* centra cada dibujo dentro de su caja según su propio alto y ancho reales */
-const FIT={};
-function centrarFiguras(){
-  document.querySelectorAll(".fig svg > g[data-fit]").forEach(g=>{
-    const k=g.dataset.fit;
-    if(FIT[k]){ g.setAttribute("transform",FIT[k]); return }
-    let b; try{ b=g.getBBox() }catch(err){ return }
-    if(!b||!b.width||!b.height) return;
-    const tr="translate("+(24-(b.x+b.width/2)).toFixed(2)+" "+(24-(b.y+b.height/2)).toFixed(2)+")";
-    FIT[k]=tr; g.setAttribute("transform",tr);
-  });
-}
+/* figura del ejercicio (js/figuras.js): el músculo que trabaja va en dorado */
+const figura=n=>`<span class="fig" aria-hidden="true">${FIGURAS.ejercicio(n,sectorDe(n))}</span>`;
 
 /* ---------- estado ---------- */
 let exportando=false, importando=false;
@@ -564,7 +517,6 @@ function render(){
   document.body.classList.toggle("con-conf",!!confirma);
   const clave=vista+(sesion?sesion.id:"")+(detalle?detalle.id:"");
   if(clave!==claveVista){ claveVista=clave; window.scrollTo(0,0) } else window.scrollTo(0,y);
-  centrarFiguras();
   if(focoId){const n=document.getElementById(focoId);
     if(n&&n!==document.activeElement&&typeof n.focus==="function"){
       try{ n.focus({preventScroll:true}) }catch(err){ try{n.focus()}catch(e2){} }
@@ -1081,49 +1033,9 @@ function agregarEjercicio(nombre,campos){
   return true;
 }
 /* ---------- mapa corporal ---------- */
-/* dibujo esquemático propio: silueta en gris y encima las zonas tocables */
-const sil=`<g fill="var(--sil)" stroke="none">
-  <circle cx="100" cy="33" r="21"></circle>
-  <rect x="90" y="48" width="20" height="18" rx="6"></rect>
-  <rect x="66" y="60" width="68" height="134" rx="18"></rect>
-  <rect x="74" y="184" width="52" height="42" rx="13"></rect>
-  <rect x="44" y="72" width="22" height="84" rx="11"></rect>
-  <rect x="134" y="72" width="22" height="84" rx="11"></rect>
-  <rect x="38" y="150" width="20" height="66" rx="10"></rect>
-  <rect x="142" y="150" width="20" height="66" rx="10"></rect>
-  <rect x="75" y="216" width="24" height="98" rx="12"></rect>
-  <rect x="101" y="216" width="24" height="98" rx="12"></rect>
-  <rect x="78" y="310" width="20" height="86" rx="10"></rect>
-  <rect x="102" y="310" width="20" height="86" rx="10"></rect>
-</g>`;
-const esp=(z,formas)=>`<g class="zn" data-zona="${z}" role="button" tabindex="0"
-  aria-label="${z}" aria-pressed="${zonasSel.has(z)?"true":"false"}">${formas}</g>`;
-const par=f=>f+`<g transform="translate(200,0) scale(-1,1)">${f}</g>`;
-function cuerpoFrente(){
-  return `<svg viewBox="0 0 200 406" class="mapa" aria-label="Vista de frente">${sil}
-    ${esp("Cuello",`<rect x="90" y="49" width="20" height="16" rx="5"></rect>`)}
-    ${esp("Hombro",par(`<ellipse cx="72" cy="80" rx="14" ry="12"></ellipse>`))}
-    ${esp("Pecho",par(`<path d="M72 74 h21 a4 4 0 0 1 4 4 v28 a4 4 0 0 1-4 4 h-17 a8 8 0 0 1-8-8 v-24 a4 4 0 0 1 4-4z"></path>`))}
-    ${esp("Core",`<rect x="84" y="116" width="32" height="64" rx="9"></rect>`)}
-    ${esp("Bíceps",par(`<ellipse cx="55" cy="108" rx="9" ry="22"></ellipse>`))}
-    ${esp("Agarre",par(`<ellipse cx="48" cy="180" rx="8" ry="24"></ellipse>`))}
-    ${esp("Cuádriceps",par(`<rect x="78" y="226" width="19" height="78" rx="9"></rect>`))}
-    ${esp("Gemelos",par(`<ellipse cx="88" cy="348" rx="8" ry="27"></ellipse>`))}
-  </svg>`;
-}
-function cuerpoEspalda(){
-  return `<svg viewBox="0 0 200 406" class="mapa" aria-label="Vista de espalda">${sil}
-    ${esp("Cuello",`<rect x="90" y="49" width="20" height="16" rx="5"></rect>`)}
-    ${esp("Trapecio",`<path d="M100 62 L128 84 L118 100 L82 100 L72 84 Z"></path>`)}
-    ${esp("Espalda",`<path d="M82 104 L118 104 L112 152 L88 152 Z"></path>`)}
-    ${esp("Hombro",par(`<ellipse cx="72" cy="80" rx="14" ry="12"></ellipse>`))}
-    ${esp("Tríceps",par(`<ellipse cx="55" cy="112" rx="9" ry="22"></ellipse>`))}
-    ${esp("Agarre",par(`<ellipse cx="48" cy="180" rx="8" ry="24"></ellipse>`))}
-    ${esp("Glúteos",par(`<ellipse cx="88" cy="200" rx="14" ry="16"></ellipse>`))}
-    ${esp("Isquios",par(`<rect x="78" y="226" width="19" height="78" rx="9"></rect>`))}
-    ${esp("Gemelos",par(`<ellipse cx="88" cy="348" rx="8" ry="27"></ellipse>`))}
-  </svg>`;
-}
+/* silueta y músculos propios (js/figuras.js); cada músculo es una zona tocable */
+const cuerpoFrente=()=>FIGURAS.mapa("frente",zonasSel);
+const cuerpoEspalda=()=>FIGURAS.mapa("espalda",zonasSel);
 
 function vZonas(app,bin){
   const sel=[...zonasSel];
@@ -1166,7 +1078,6 @@ function vZonas(app,bin){
      </div>`:""}`;
   bin.innerHTML=`<button class="btn ghost" id="guardarRut">${panelRut?"Cancelar":"Guardar rutina"}</button>
     <button class="btn" id="volverSes" ${enSesion?"":"disabled"}>Entrenar${enSesion?" · "+enSesion:""}</button>`;
-  centrarFiguras();
 }
 
 const cuentaBiblioteca=()=>BIBLIOTECA.reduce((t,[,ls])=>t+ls.length,0)+misEjercicios.length;
@@ -1245,7 +1156,6 @@ function vBiblioteca(app,bin){
   const b=document.getElementById("busca");
   b.oninput=()=>{busqueda=b.value; const pos=b.selectionStart; vBiblioteca(app,bin);
     const nb=document.getElementById("busca"); nb.focus(); try{nb.setSelectionRange(pos,pos)}catch(err){}};
-  centrarFiguras();
 }
 async function terminar(){
   const s={id:sesion.id,fecha:sesion.fecha,ts:sesion.ts,rutina:sesion.rutina,nombre:sesion.nombre,

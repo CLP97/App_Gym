@@ -5,6 +5,7 @@ Es una PWA: se instala desde el navegador y funciona 100% sin conexión.
 
 - **Datos:** quedan solo en el teléfono (sin nube), en IndexedDB (base `pesas-enduro`: almacén `sesiones` separado de `config`). Todo el acceso al almacenamiento está en `js/almacen.js`. Los datos de la versión anterior (localStorage) se copian solos al abrir y no se borran.
 - **Respaldo:** en Historial, *Exportar* descarga un JSON (en iPhone abre el menú Compartir → Guardar en Archivos). *Importar* suma lo que falte desde ese JSON: no borra ni duplica, se puede importar el mismo archivo varias veces.
+- **Figuras:** el mapa del cuerpo y los dibujos de los ejercicios son SVG propios, generados en `js/figuras.js` (estilo Técnico: líneas finas, articulaciones marcadas y el músculo que trabaja en dorado). Para dibujar un ejercicio nuevo se agrega su pose en `POSES`.
 - **Sin conexión:** `sw.js` guarda la app completa la primera vez que se abre. Al publicar un cambio, sube `VERSION` en `sw.js`.
 - **Publicación:** GitHub Pages desde la rama `main`, carpeta raíz.
 
