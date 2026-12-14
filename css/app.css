@@ -245,6 +245,13 @@ body.con-conf .toast{opacity:0!important}
 .exportar .ico{flex:none;width:22px;text-align:center;font-size:20px;color:var(--accent);line-height:1}
 .exportar:disabled{opacity:.55}
 .exportar.importar{margin-top:8px;border-color:var(--line)}
+/* D5: cuándo fue el último respaldo; en dorado cuando ya toca otro */
+.ult-resp{font-size:12px;color:var(--muted);margin:14px 2px 0;line-height:1.45}
+.ult-resp.toca{color:var(--accent);font-weight:600}
+/* D4: versión nueva lista */
+.nueva{display:flex;align-items:center;gap:10px;margin-top:14px;padding:8px 8px 8px 14px;background:var(--surf);
+  border:1px solid var(--accent);border-radius:var(--r);font-size:13px;line-height:1.4}
+.nueva span{flex:1;min-width:0}
 .vacio{border:1px dashed var(--line);border-radius:var(--r);padding:26px 18px;text-align:center;color:var(--muted);font-size:13.5px}
 .vacio strong{display:block;color:var(--fg);font-family:var(--f-disp);font-size:20px;margin-bottom:6px;text-transform:uppercase}
 table{width:100%;border-collapse:collapse;font-size:13.5px}

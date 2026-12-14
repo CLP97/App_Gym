@@ -4,7 +4,7 @@
 
    Al publicar un cambio, sube VERSION: el teléfono baja la versión nueva la
    próxima vez que tenga señal y la usa desde la siguiente apertura. */
-const VERSION = "2026-12-14.1";
+const VERSION = "2026-12-14.2";
 const CACHE = "pesas-enduro-" + VERSION;
 const ARCHIVOS = [
   "./",
@@ -40,6 +40,11 @@ self.addEventListener("activate", ev => {
       .then(ks => Promise.all(ks.filter(k => k.startsWith("pesas-enduro-") && k !== CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
+});
+
+/* la app pregunta qué versión está usando (se muestra al pie de Inicio) */
+self.addEventListener("message", ev => {
+  if (ev.data && ev.data.tipo === "version" && ev.ports && ev.ports[0]) ev.ports[0].postMessage(VERSION);
 });
 
 /* primero lo guardado: abre al instante con o sin señal */
