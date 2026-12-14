@@ -221,6 +221,7 @@ const POSES={
 "Crunch en polea":{hip:[40,54],t:-40,h:20,ua:[60,62],fa:[-120,-118],th:[90,92],sh:[180,180],ft:[180,180],eq:[{t:"linea",a:"hand0",b:[86,4]},PISO()]},
 "Giro ruso":{hip:[50,66],t:-120,h:-110,ua:[50,54],fa:[-10,-6],th:[-35,-30],sh:[40,44],ft:[0,0],eq:[{t:"disco",p:"hand0",r:6},PISO()]},
 "Elevación de rodillas en paralelas":{hip:[44,62],t:-90,ua:[90,90],fa:[0,0],th:[-10,-6],sh:[90,90],ft:[0,0],eq:[{t:"rect",x:42,y:48,w:22,h:4},{t:"banco",a:[38,30],b:[38,96]}]},
+"Espalda baja":{hip:[50,52],t:-40,h:-40,ua:[70,74],fa:[-150,-146],th:[128,130],sh:[128,130],ft:[60,60],eq:[{t:"paralela",a:"hip",b:"knee0",lado:-1,off:4.5,ext:[4,-10]},{t:"rueda",p:"ank0",dp:[-3,-3],r:3.2},{t:"paralela",a:"hip",b:"ank0",lado:-1,off:10,ext:[-4,4]},{t:"poste",p:"hip",dp:[6,8]},PISO()]},
 /* para ejercicios propios sin dibujo: de pie con mancuernas */
 "_":{front:true,hip:[50,58],t:-90,sw:9,hw:5,ua:[98,82],fa:[92,88],th:[95,85],sh:[90,90],ft:[180,0],eq:[MANC("hand0",90,5),MANC("hand1",90,5),PISO()]}
 };

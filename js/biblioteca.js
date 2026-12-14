@@ -165,6 +165,8 @@ const BIBLIOTECA_LISTA=[
   pista:"Enrolla la columna, no tires con los brazos"},
 {nombre:"Giro ruso", grupo:"Core y agarre", musculo:"Core", campos:"peso+reps",
   pista:"Gira desde el tronco, pies y cadera firmes"},
+{nombre:"Espalda baja", grupo:"Core y agarre", musculo:"Espalda", campos:"peso+reps",
+  pista:"Hiperextensión a 45°: baja flexionando la cadera y sube hasta quedar en línea, sin arquear"},
 {nombre:"Elevación de rodillas en paralelas", grupo:"Core y agarre", musculo:"Core", campos:"reps",
   pista:"Sube sin balancearte, baja lento"}
 ];
