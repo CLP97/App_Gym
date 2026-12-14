@@ -330,36 +330,57 @@ async function guardarRutina(nombre,lista){
   rutinasPropias.unshift(r); rutinasPropias.forEach((x,i)=>{x.orden=i}); lsRut(rutinasPropias);
   avisar("Rutina «"+nombre+"» guardada");
 }
-function abrirEditor(id){
-  const c=rutinasPropias.find(r=>r.id===id); if(!c) return;
-  reordenar=false; panelRut=false;
-  sesion={id:"e"+Date.now(),fecha:hoyISO(),ts:Date.now(),rutina:"c:"+id,nombre:c.nombre,
-    sub:"Editando rutina",editando:id,
+/* el editor trabaja sobre una copia en memoria: nada se escribe hasta «Guardar».
+   Una copia de una rutina base es un borrador (sesion.borrador) que no existe en
+   tus rutinas hasta guardarlo; salir sin guardar no deja copias sobrantes */
+const firmaEditor=s=>JSON.stringify([String(s.nombre||"").trim(),s.ejercicios.map(e=>e.n+"|"+e.sets.length)]);
+function abrirEditor(id,borrador){
+  const c=borrador||rutinasPropias.find(r=>r.id===id); if(!c) return;
+  reordenar=false; panelRut=false; confirma=null;
+  sesion={id:"e"+Date.now(),fecha:hoyISO(),ts:Date.now(),rutina:"c:"+c.id,nombre:c.nombre,
+    sub:borrador?"Copia sin guardar":"Editando rutina",editando:c.id,borrador:!!borrador,
     ejercicios:c.ejercicios.map(e=>({...e,abierto:false,nota:"",
       sets:Array.from({length:SERIES(e.o)},()=>({ok:false}))}))};
+  sesion.firma0=firmaEditor(sesion);
   vista="sesion"; render();
 }
-async function copiarRutina(k){
+function copiarRutina(k){
   const r=RUTINAS[k]; if(!r) return;
   const nr={id:"r"+Date.now(),nombre:r.nombre+" (copia)",ts:Date.now(),
     ejercicios:r.ejercicios.map(e=>({n:e.n,o:e.o,c:e.c,d:e.d}))};
-  rutinasPropias.unshift(nr); rutinasPropias.forEach((x,i)=>{x.orden=i}); lsRut(rutinasPropias);
-  abrirEditor(nr.id);
+  abrirEditor(nr.id,nr);                         // borrador: se crea recién al tocar Guardar
+}
+/* hay algo que se perdería al salir del editor: cambios en nombre, ejercicios o series */
+const editorConCambios=()=>!!sesion&&!!sesion.editando&&firmaEditor(sesion)!==sesion.firma0;
+function salirEditor(){
+  if(!sesion||!sesion.editando) return;
+  const nom=String(sesion.nombre||"").trim()||"la rutina", copia=sesion.borrador;
+  const salir=()=>{ sesion=null; reordenar=false; vista="rutinas"; render();
+    if(copia) avisar("La copia no se guardó") };
+  if(!editorConCambios()){ salir(); return }
+  confirmar("salirEd",{texto:copia?`¿Salir sin guardar? La copia <b>${esc(nom)}</b> no queda en tus rutinas.`
+      :`¿Salir sin guardar? Se pierden los cambios en <b>${esc(nom)}</b>.`,
+    si:"Salir sin guardar",no:"Seguir editando"},salir);
 }
 async function guardarCambios(){
-  const id=sesion.editando, i=rutinasPropias.findIndex(r=>r.id===id); if(i<0) return;
+  const id=sesion.editando, i=rutinasPropias.findIndex(r=>r.id===id);
+  if(i<0&&!sesion.borrador) return;
   const el=document.getElementById("rutNom");
   const nom=((el?el.value:sesion.nombre)||"").trim()||sesion.nombre||"Rutina";
-  const r={...rutinasPropias[i],nombre:nom,
-    ejercicios:sesion.ejercicios.map(e=>ejDeRutina(e,e.sets.length))};
-  rutinasPropias[i]=r; lsRut(rutinasPropias);
+  const ejercicios=sesion.ejercicios.map(e=>ejDeRutina(e,e.sets.length));
+  const nueva=i<0;
+  if(nueva){                                     // el borrador pasa a ser una rutina tuya, arriba de la lista
+    rutinasPropias.unshift({id,nombre:nom,ts:Date.now(),ejercicios});
+    rutinasPropias.forEach((x,k)=>{x.orden=k});
+  } else rutinasPropias[i]={...rutinasPropias[i],nombre:nom,ejercicios};
+  lsRut(rutinasPropias);
   if(!sesion.ejercicios.length){                 // rutina sin ejercicios: se guarda y sigues aquí
-    sesion.nombre=nom; sesion.guardada=true; render();
+    sesion.nombre=nom; sesion.borrador=false; sesion.sub="Editando rutina"; sesion.firma0=firmaEditor(sesion); render();
     avisar("«"+nom+"» guardada. Agrega ejercicios cuando quieras"); return}
-  const abrir=sesion.esNueva||sesion.desdeSesion;
+  const abrir=sesion.desdeSesion;
   sesion=null;
   if(abrir){ abrirSesion("c:"+id); avisar("«"+nom+"» lista para entrenar") }   // va directo a la rutina
-  else { vista="rutinas"; render(); avisar("Rutina actualizada") }
+  else { vista="rutinas"; render(); avisar(nueva?"«"+nom+"» guardada en tus rutinas":"Rutina actualizada") }
 }
 /* la sesión es una copia: si cambiaste ejercicios o series durante el entrenamiento,
    la rutina guardada no se entera salvo que lo pidas */
@@ -383,18 +404,6 @@ async function actualizarRutinaDesdeSesion(){
 async function guardarOrdenRutinas(){
   rutinasPropias.forEach((r,i)=>{ r.orden=i });
   lsRut(rutinasPropias);
-}
-function rutinaNueva(){
-  // borrador: vive en memoria y solo se guarda al tocar "Guardar y abrir"
-  const nr={id:"r"+Date.now(),nombre:"Rutina nueva",ts:Date.now(),orden:-1,ejercicios:[]};
-  rutinasPropias.unshift(nr); rutinasPropias.forEach((r,i)=>{r.orden=i});
-  abrirEditor(nr.id); sesion.esNueva=true; busqueda=""; filtroSector=""; vista="biblioteca"; render();
-}
-function descartarBorrador(){
-  if(sesion&&sesion.esNueva&&!sesion.guardada){
-    rutinasPropias=rutinasPropias.filter(r=>r.id!==sesion.editando);
-    rutinasPropias.forEach((r,i)=>{r.orden=i});
-  }
 }
 async function borrarRutina(id){
   rutinasPropias=rutinasPropias.filter(r=>r.id!==id); lsRut(rutinasPropias);
@@ -512,17 +521,20 @@ function render(){
         bin=document.getElementById("barra-in"), tit=document.getElementById("htit"),
         sub=document.getElementById("hsub"), atras=document.getElementById("atras");
   atras.hidden = vista==="inicio";
+  /* el botón de la cabecera dice con palabras lo que hace en cada pantalla */
   const bRut=document.getElementById("verRutinas");
-  /* «Modificar» actúa sobre la pantalla en la que estás, no siempre sobre las rutinas */
-  bRut.hidden = !(vista==="inicio"||vista==="sesion"||vista==="historial"||vista==="rutinas"
-    ||(vista==="biblioteca"&&!sesion&&misEjercicios.length));
-  bRut.classList.toggle("on",(vista==="sesion"&&!!(sesion&&sesion.editando))
-    ||((vista==="historial"||vista==="rutinas"||vista==="biblioteca")&&modoEdicion));
+  const rutSes=vista==="sesion"&&sesion&&!sesion.editando&&!reordenar?rutinaDeSesion():null;
+  const editable=vista==="historial"||vista==="rutinas"||(vista==="biblioteca"&&!sesion&&misEjercicios.length);
+  bRut.hidden=!(vista==="inicio"||rutSes||editable);
+  bRut.classList.toggle("on",!!editable&&modoEdicion);
+  bRut.textContent=vista==="inicio"?"Rutinas":editable&&modoEdicion?"Listo":"Editar";
   bRut.setAttribute("aria-label",
-    vista==="historial"?(modoEdicion?"Listo: dejar de modificar las sesiones":"Modificar las sesiones guardadas")
-    :vista==="rutinas"?(modoEdicion?"Listo: dejar de modificar las rutinas":"Modificar o eliminar rutinas")
-    :vista==="biblioteca"?(modoEdicion?"Listo: dejar de modificar la biblioteca":"Eliminar ejercicios tuyos")
-    :vista==="sesion"?"Modificar esta rutina":"Rutinas: crear, modificar y eliminar");
+    vista==="inicio"?"Mis rutinas: crear, modificar y borrar"
+    :rutSes?"Modificar la rutina "+rutSes.nombre
+    :modoEdicion?"Listo: dejar de borrar"
+    :vista==="historial"?"Editar: borrar sesiones guardadas"
+    :vista==="rutinas"?"Editar: borrar rutinas"
+    :"Editar: borrar ejercicios tuyos");
   if(vista!=="sesion") finArmado=false;
   /* una sesión que se está armando no se entrena sin pasar por «Entrenar»: si llegara
      a la pantalla de entrenamiento, nada de lo anotado se guardaría */
@@ -568,7 +580,10 @@ const nombreSugerido=()=>!sesion?"Mi rutina"
   :sesion.rutina==="libre"?"Mi rutina":sesion.nombre+" (copia)";
 
 function vRutinas(app){
-  app.innerHTML=(rutinasPropias.length
+  app.innerHTML=`<div class="pick" style="margin:14px 0 4px">
+      <button class="pick-card" id="crearRutina" style="padding:15px"><h2 style="font-size:20px">+ Crear rutina</h2>
+        <p>Elige por zona del cuerpo. Después la guardas o entrenas directo</p></button></div>`
+    +(rutinasPropias.length
     ?(gruposRut=porZona(rutinasPropias)).map((g,gi)=>
       `<div class="sec-lbl">${esc(g.zona)} · arrastra desde ≡ para ordenarlas</div><div id="ror${gi}">`+g.items.map(r=>`
       <div class="reord" style="height:auto;padding:10px 13px 10px 4px;align-items:center;flex-wrap:wrap">
@@ -579,7 +594,7 @@ function vRutinas(app){
         ${modoEdicion?`<button class="mvx${armado("rut:"+r.id)?" peligro":""}" data-borrarRut="${esc(r.id)}">Borrar</button>`:""}
       </div>`).join("")+`</div>`).join("")
     :`<div class="vacio" style="margin-top:14px"><strong>Sin rutinas propias</strong>
-       Crea una desde Inicio con «+ Crear rutina», o copia una base de abajo para modificarla.</div>`)
+       Crea una con «+ Crear rutina», o copia una base de abajo para modificarla.</div>`)
     +`<div class="sec-lbl">Rutinas base${basesVisibles().length?" · copiar para tener tu versión":""}</div>`
     +basesVisibles().map(k=>`
       <div class="reord" style="height:auto;padding:12px 13px;align-items:center;flex-wrap:wrap">
@@ -603,8 +618,30 @@ function aplicarOrdenZonas(){
   guardarOrdenRutinas();
 }
 
+/* la fecha en que se entrenó cada rutina por última vez (clave → {fecha, ts}) */
+function ultimoUso(){
+  const m=new Map();
+  historial.forEach(x=>{ const k=x&&x.rutina; if(!k||k==="libre") return;
+    const t=x.ts||Date.parse(x.fecha)||0, a=m.get(k);
+    if(!a||t>a.ts) m.set(k,{fecha:x.fecha,ts:t}) });
+  return m;
+}
+let usoRut=new Map();
+function tarjetaRutina(r,grande){
+  const u=usoRut.get(r.clave);
+  return `<button class="pick-card${r.base&&!grande?" alt":""}" data-ir="${esc(r.clave)}">
+    <h2 style="font-size:${grande?20:r.base?18:21}px">${esc(r.nombre)}</h2>
+    <p>${pl(r.ejercicios.length,"ejercicio","ejercicios")}${u?" · última "+fechaCorta(u.fecha):r.base?" · "+esc(r.sub):""}</p></button>`;
+}
 function vInicio(app){
   const u=historial[0];
+  /* arriba, las dos rutinas que usaste último (la más reciente primero): si alternas
+     Sesión 1 y 2, la que toca hoy está a la vista. Abajo, tus rutinas por zona y
+     las cuatro base juntas, en su orden */
+  usoRut=ultimoUso();
+  const todas=todasLasRutinas(), propias=todas.filter(r=>!r.base), bases=todas.filter(r=>r.base);
+  const recientes=todas.filter(r=>usoRut.has(r.clave)&&r.ejercicios.length)
+    .sort((a,b)=>usoRut.get(b.clave).ts-usoRut.get(a.clave).ts).slice(0,2);
   const c=leerCurso();
   const hechasC=c?c.ejercicios.reduce((a,e)=>a+(e.sets||[]).filter(hechoSet).length,0):0;
   app.innerHTML=`
@@ -619,10 +656,12 @@ function vInicio(app){
       <button class="pick-card" id="crearRutina" style="padding:15px"><h2 style="font-size:20px">+ Crear rutina</h2>
         <p>Elige por zona del cuerpo. Después la guardas o entrenas directo</p></button>
     </div>
-    ${porZona(todasLasRutinas()).map(g=>`<div class="sec-lbl">${esc(g.zona)}</div>
-      <div class="pick">${g.items.map(r=>`<button class="pick-card${r.base?" alt":""}" data-ir="${esc(r.clave)}">
-        <h2 style="font-size:${r.base?19:21}px">${esc(r.nombre)}</h2>
-        <p>${pl(r.ejercicios.length,"ejercicio","ejercicios")}${r.base?" · "+esc(r.sub):""}</p></button>`).join("")}</div>`).join("")}
+    ${recientes.length?`<div class="sec-lbl">Recientes</div>
+      <div class="pick" style="grid-template-columns:${recientes.length>1?"1fr 1fr":"1fr"};margin-top:0">${recientes.map(r=>tarjetaRutina(r,true)).join("")}</div>`:""}
+    ${porZona(propias).map(g=>`<div class="sec-lbl">${g.zona==="Sin ejercicios"?"Sin ejercicios":"Mis rutinas · "+esc(g.zona)}</div>
+      <div class="pick">${g.items.map(r=>tarjetaRutina(r)).join("")}</div>`).join("")}
+    ${bases.length?`<div class="sec-lbl">Rutinas base</div>
+      <div class="pick" style="grid-template-columns:1fr 1fr">${bases.map(r=>tarjetaRutina(r)).join("")}</div>`:""}
     <div class="sec-lbl">Registro</div>
     ${historial.length?`
       <div class="pick" style="grid-template-columns:1fr 1fr">
@@ -693,7 +732,7 @@ function vSesion(app,bin){
   if(edit){ bin.innerHTML=`<button class="btn ghost" id="cancelar">Cancelar</button>
     <button class="btn" id="guardarCambios">${
       !sesion.ejercicios.length?"Guardar nombre"
-      :sesion.esNueva||sesion.desdeSesion?"Guardar y abrir":"Guardar cambios"}</button>`; return }
+      :sesion.borrador?"Guardar copia":sesion.desdeSesion?"Guardar y abrir":"Guardar cambios"}</button>`; return }
   const hechas=sesion.ejercicios.reduce((a,e)=>a+(e.sets||[]).filter(hechoSet).length,0);
   const {completas,parciales}=seriesSinMarcar(sesion);
   if(finArmado&&(completas.length||parciales.length)){
@@ -1288,7 +1327,8 @@ function irAtras(){
   if(confirma){ const c=confirma; confirma=null; render(); if(c.alNo) c.alNo(); return true}   // atrás = Cancelar
   if(reordenar){reordenar=false;render();return true}
   if(vista==="rutinas"){vista="inicio";render();return true}
-  if(vista==="zonas"){ if(panelRut){panelRut=false;render();return true} sesion=null;vista="inicio";render();return true}
+  if(vista==="zonas"){ if(panelRut){panelRut=false;render();return true}
+    const v=sesion&&sesion.desdeRutinas?"rutinas":"inicio"; sesion=null; vista=v; render(); return true}
   if(vista==="detalle"){vista="historial";render();return true}
   if(vista==="biblioteca"){
     if(!sesion) vista="inicio";                                // abierta solo para consultarla
@@ -1297,8 +1337,7 @@ function irAtras(){
     else if(!sesion.ejercicios.length){sesion=null;vista="inicio"}
     else vista="sesion";
     render(); return true}
-  if(sesion&&sesion.editando){const n=sesion.esNueva&&!sesion.guardada;descartarBorrador();sesion=null;vista="rutinas";render();
-    if(n)avisar("Rutina descartada"); return true}
+  if(sesion&&sesion.editando){ salirEditor(); return true}     // con cambios, pregunta antes
   const g=sesionViva(sesion); if(g) pausarSesion(); sesion=null; vista="inicio"; render();
   if(g)avisar("Guardada: puedes continuarla desde Inicio");
   return true;
@@ -1367,18 +1406,16 @@ function manejarClick(t){
           :vista==="rutinas"?"Puedes borrar rutinas":"Puedes borrar los ejercicios que agregaste")
         :"Listo");
       return}
-    if(sesion&&!sesion.editando){
+    if(vista==="sesion"){                           // dentro de una rutina propia: edita esa misma
+      const r=rutinaDeSesion(); if(!r) return;
       if(sesion.ejercicios.some(e=>e.sets.some(hechoSet))){
         avisar("Termina o pausa la sesión primero"); return}
       pausarSesion();
-      // dentro de una rutina propia: edita esa misma, sin pasar por el listado
-      const r=String(sesion.rutina||"");
-      if(r.indexOf("c:")===0&&rutinasPropias.some(x=>x.id===r.slice(2))){
-        reordenar=false; abrirEditor(r.slice(2)); sesion.desdeSesion=true; render(); return}
-    }
-    descartarBorrador();
+      abrirEditor(r.id); sesion.desdeSesion=true; render(); return}
     sesion=null; reordenar=false; vista="rutinas"; render(); return}
-  if(t.id==="crearRutina"){abrirSesion("libre");return}
+  if(t.id==="crearRutina"){const d=vista==="rutinas"; abrirSesion("libre");
+    if(d&&sesion) sesion.desdeRutinas=true;                    // atrás vuelve a Mis rutinas
+    return}
   if(t.id==="retomar"){const c=leerCurso(); if(!c) return;
     sesion=c; reordenar=false; panelRut=false; vista="sesion"; render();
     avisar("Sesión recuperada"); return}
@@ -1474,7 +1511,7 @@ function manejarClick(t){
       guardarRutina(n,lista);
     } else guardarRutina(n);
     panelRut=false;
-    if(desdeMapa){ sesion=null; vista="inicio" }
+    if(desdeMapa){ vista=sesion&&sesion.desdeRutinas?"rutinas":"inicio"; sesion=null }
     render(); return}
   if(t.dataset.borrarses){const id=t.dataset.borrarses, s=historial.find(x=>x.id===id); if(!s) return;
     confirmar("ses:"+id,{texto:`¿Borrar <b>${esc(s.nombre)}</b> del ${fechaLarga(s.fecha)}? No se puede deshacer.`,si:"Borrar"},()=>{
@@ -1497,11 +1534,12 @@ function manejarClick(t){
     confirmar("det",{texto:`¿Borrar <b>${esc(d.nombre)}</b> del ${fechaLarga(d.fecha)}? No se puede deshacer.`,si:"Borrar"},()=>{
       borrarSesion(d.id); detalle=null; vista="historial"; render(); avisar("Sesión borrada") });
     return}
-  if(t.id==="cancelar"){const e=sesion&&sesion.editando,n=sesion&&sesion.esNueva&&!sesion.guardada,g=!e&&sesionViva(sesion);
+  if(t.id==="cancelar"){
+    if(sesion&&sesion.editando){ salirEditor(); return}
+    const g=sesionViva(sesion);
     if(g) pausarSesion();
-    descartarBorrador(); sesion=null; vista=e?"rutinas":"inicio"; render();
-    if(n) avisar("Rutina descartada");
-    else if(g) avisar("Guardada: puedes continuarla desde Inicio"); return}
+    sesion=null; vista="inicio"; render();
+    if(g) avisar("Guardada: puedes continuarla desde Inicio"); return}
   if(t.id==="terminar"){
     const {completas,parciales}=seriesSinMarcar(sesion);
     if(completas.length||parciales.length){ finArmado=true; render(); return}   // no se pierde nada en silencio
@@ -1601,7 +1639,8 @@ document.addEventListener("keydown",ev=>{
 });
 document.addEventListener("input",ev=>{
   const el=ev.target;
-  if(el.dataset.nom){ sesion.nombre=el.value; guardarCurso(); return}   // el nombre vive en la sesión, no solo en el input
+  if(el.dataset.nom){ sesion.nombre=el.value; guardarCurso();
+    if(confirma){ confirma=null; render() } return}                     // escribir cancela la pregunta   // el nombre vive en la sesión, no solo en el input
   if(el.dataset.in){const[i,j,c]=el.dataset.in.split("|");
     const v=limpiarNum(el.value);
     if(v!==el.value){                                         // coma a punto, sin letras: el cursor queda donde estaba

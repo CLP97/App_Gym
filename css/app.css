@@ -107,6 +107,10 @@ header{position:sticky;top:env(safe-area-inset-top,0px);z-index:15;background:va
 .serie-btns button:disabled{opacity:.3}
 .serie-btns button.peligro{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
 .icon-btn.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+/* botón de la cabecera con texto: dice lo que hace en cada pantalla (Rutinas, Editar, Listo) */
+.h-btn{flex:none;background:none;border:1px solid var(--accent);border-radius:var(--r2);height:44px;min-width:44px;padding:0 12px;
+  color:var(--accent);font-family:var(--f-disp);font-weight:600;font-size:15px;text-transform:uppercase;letter-spacing:.05em;line-height:1}
+.h-btn.on{background:var(--accent);color:var(--on-accent)}
 .reord{display:flex;align-items:center;gap:9px;background:var(--surf);border:1px solid var(--line);
   border-radius:var(--r);padding:0 13px 0 4px;margin-bottom:7px;height:54px;transition:transform .14s ease}
 .reord .nm{flex:1;min-width:0;font-size:14px;font-weight:500;line-height:1.25;overflow:hidden}
