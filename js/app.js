@@ -56,46 +56,19 @@ const ejDeRutina=(e,n)=>{const r={n:e.n,o:n+"×"+repsDe(e.o),c:e.c||TIPO.p}; if(
 const UNI={peso:"",reps:"reps",seg:"seg",metros:"m"};
 const etiqueta=c=>c==="peso"?unidad:UNI[c];
 
-/* biblioteca: p=peso+reps, r=reps, s=segundos, d=peso+metros */
+/* biblioteca: la lista vive en js/biblioteca.js (fácil de revisar y editar) */
 const TIPO={p:P,r:R,s:S,d:D};
-const BIBLIOTECA=[
-["Piernas",[["Sentadilla goblet","p","Cuádriceps"],["Sentadilla trasera","p","Cuádriceps"],
-  ["Sentadilla frontal","p","Cuádriceps"],["Prensa","p","Cuádriceps"],
-  ["Sentadilla búlgara","p","Glúteos"],["Zancadas caminando","p","Cuádriceps"],
-  ["Step-up al cajón","p","Glúteos"],["Peso muerto rumano","p","Isquios"],
-  ["Peso muerto rumano a 1 pierna","p","Isquios"],["Hip thrust","p","Glúteos"],
-  ["Puente glúteo 1 pierna","p","Glúteos"],["Extensión de cuádriceps","p","Cuádriceps"],
-  ["Curl femoral","p","Isquios"],["Elevación de gemelos","p","Gemelos"],
-  ["Salto al cajón","r","Cuádriceps"],["Sentadilla isométrica","s","Cuádriceps"],
-  ["Sentadilla hack","p","Cuádriceps"],["Peso muerto convencional","p","Isquios"],
-  ["Elevación de gemelos sentado","p","Gemelos"],["Abductores en máquina","p","Glúteos"],
-  ["Aductores en máquina","p","Glúteos"],["Patada de glúteo en polea","p","Glúteos"],
-  ["Flexión de cadera en polea","p","Cuádriceps"]]],
-["Empuje",[["Press banca","p","Pecho"],["Press banca mancuernas","p","Pecho"],
-  ["Press inclinado mancuernas","p","Pecho"],["Aperturas","p","Pecho"],
-  ["Press militar mancuernas","p","Hombro"],["Press militar barra","p","Hombro"],
-  ["Elevaciones laterales","p","Hombro"],["Fondos","r","Tríceps"],["Tríceps en polea","p","Tríceps"],
-  ["Press francés","p","Tríceps"],["Extensión de tríceps sobre la cabeza","p","Tríceps"],
-  ["Mariposa (pec deck)","p","Pecho"],["Cruce de poleas","p","Pecho"],
-  ["Press de pecho en máquina","p","Pecho"],["Press de hombro en máquina","p","Hombro"],
-  ["Flexiones de brazos","r","Pecho"],["Fondos en banco","r","Tríceps"]]],
-["Tirón",[["Dominadas","r","Espalda"],["Jalón al pecho","p","Espalda"],["Jalón agarre neutro","p","Espalda"],
-  ["Remo bajo","p","Espalda"],["Remo con barra","p","Espalda"],["Remo con mancuerna a 1 brazo","p","Espalda"],
-  ["Remo en máquina","p","Espalda"],["Pull over en polea","p","Espalda"],["Face pull","p","Hombro"],
-  ["Hombro trasero en polea","p","Hombro"],["Encogimientos de trapecio","p","Trapecio"],
-  ["Curl barra Z","p","Bíceps"],["Curl martillo","p","Bíceps"],["Curl con mancuernas","p","Bíceps"],
-  ["Mariposa inversa (pec deck)","p","Hombro"],["Curl en polea baja","p","Bíceps"],
-  ["Curl predicador","p","Bíceps"],["Remo en T","p","Espalda"],["Dominadas asistidas","r","Espalda"]]],
-["Core y agarre",[["Rueda abdominal","r","Core"],["Plancha frontal","s","Core"],["Plancha lateral","s","Core"],
-  ["Pallof press","p","Core"],["Dead bug","r","Core"],["Bird dog","r","Core"],
-  ["Elevación de piernas colgado","r","Core"],["Farmer's carry","d","Agarre"],
-  ["Suitcase carry","d","Agarre"],["Colgado en barra","s","Agarre"],["Isométrico de cuello","s","Cuello"],
-  ["Crunch en polea","p","Core"],["Giro ruso","p","Core"],
-  ["Elevación de rodillas en paralelas","r","Core"]]]
-];
+const CAMPOS={"peso+reps":"p","reps":"r","segundos":"s","peso+metros":"d"};
+const BIBLIOTECA=[];   // [[grupo, [[nombre, tipo, músculo], ...]], ...]
+BIBLIOTECA_LISTA.forEach(e=>{
+  let g=BIBLIOTECA.find(x=>x[0]===e.grupo); if(!g){ g=[e.grupo,[]]; BIBLIOTECA.push(g) }
+  g[1].push([e.nombre,CAMPOS[e.campos]||"p",e.musculo]);
+});
 const SECTORES=["Cuádriceps","Glúteos","Isquios","Gemelos","Pecho","Hombro","Tríceps","Espalda","Bíceps","Trapecio","Core","Agarre","Cuello"];
-const sectorDe=n=>{const p=misEjercicios.find(e=>e.n===n); if(p) return p.m||"";
-  for(const[,ls]of BIBLIOTECA){const h=ls.find(([x])=>x===n); if(h) return h[2]} return ""};
+/* la biblioteca manda: si un ejercicio propio pasó a la biblioteca, se usa la de la biblioteca */
+const enBiblioteca=n=>BIBLIOTECA_LISTA.some(e=>normal(e.nombre)===normal(n));
+const sectorDe=n=>{for(const[,ls]of BIBLIOTECA){const h=ls.find(([x])=>x===n); if(h) return h[2]}
+  const p=misEjercicios.find(e=>e.n===n); return p?p.m||"":""};
 
 /* zona del cuerpo de una rutina, deducida de sus ejercicios */
 const ZONA_DE={Cuádriceps:"Inferior",Glúteos:"Inferior",Isquios:"Inferior",Gemelos:"Inferior",
@@ -126,91 +99,50 @@ function porZona(lista){
 }
 const normal=t=>String(t).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
 
-/* una pista de técnica por ejercicio */
-const TIP={
-"Sentadilla goblet":"Mancuerna pegada al pecho, talones clavados en el suelo",
-"Sentadilla trasera":"Rodillas hacia las puntas de los pies, pecho arriba",
-"Sentadilla frontal":"Codos altos, torso vertical",
-"Prensa":"No bloquees las rodillas arriba",
-"Sentadilla búlgara":"Paso largo, empuja con el talón de adelante",
-"Zancadas caminando":"Rodilla trasera casi al suelo, torso recto",
-"Step-up al cajón":"Sube con el talón, sin impulsarte con la pierna de atrás",
-"Peso muerto rumano":"Bisagra de cadera, rodillas con flexión fija",
-"Peso muerto rumano a 1 pierna":"Cadera cuadrada, no la abras al bajar",
-"Hip thrust":"Mentón al pecho, aprieta un segundo arriba",
-"Puente glúteo 1 pierna":"Empuja con el talón, sin arquear la lumbar",
-"Extensión de cuádriceps":"Baja controlado, no sueltes el peso",
-"Curl femoral":"Cadera pegada al banco todo el recorrido",
-"Elevación de gemelos":"Rango completo y pausa arriba",
-"Salto al cajón":"Aterrizaje silencioso: importa cómo caes, no la altura",
-"Sentadilla isométrica":"Posición de ataque: rodillas y codos flectados",
-"Press banca":"Escápulas juntas y pies firmes en el suelo",
-"Press banca mancuernas":"Baja hasta sentir el pecho, sin rebotar",
-"Press inclinado mancuernas":"Codos a 45°, no completamente abiertos",
-"Aperturas":"Codos levemente flectados y fijos todo el movimiento",
-"Press militar mancuernas":"Costillas abajo, no arquees la espalda",
-"Press militar barra":"Aprieta glúteos y pasa la barra cerca de la cara",
-"Elevaciones laterales":"Liviano, sube solo hasta la altura del hombro",
-"Fondos":"Hasta donde aguante la técnica, no al fallo total",
-"Tríceps en polea":"Codos pegados al cuerpo, mueve solo el antebrazo",
-"Press francés":"Codos quietos apuntando al techo",
-"Extensión de tríceps sobre la cabeza":"Codos cerca de las orejas",
-"Dominadas":"Pecho al frente, sin balanceo",
-"Jalón al pecho":"Lleva los codos al bolsillo, no tires con los brazos",
-"Jalón agarre neutro":"Baja los hombros antes de empezar a tirar",
-"Remo bajo":"Pecho arriba, no redondees la espalda",
-"Remo con barra":"Torso casi paralelo al suelo, barra al ombligo",
-"Remo con mancuerna a 1 brazo":"Tira con el dorsal, sin girar el torso",
-"Remo en máquina":"Aprieta las escápulas al final del recorrido",
-"Pull over en polea":"Brazos casi rectos, el movimiento sale del dorsal",
-"Face pull":"Manos a la altura de las orejas, peso liviano",
-"Hombro trasero en polea":"Liviano, sin ayudarte con el trapecio",
-"Encogimientos de trapecio":"Solo sube y baja, no gires los hombros",
-"Curl barra Z":"Codos fijos al costado del cuerpo",
-"Curl martillo":"Codo adelante y palmas enfrentadas",
-"Curl con mancuernas":"Sin impulso de cadera",
-"Rueda abdominal":"Pelvis metida y costillas abajo; para antes de arquearte",
-"Plancha frontal":"Cadera en línea, no la dejes caer",
-"Plancha lateral":"Codo bajo el hombro y cadera arriba",
-"Pallof press":"El objetivo es no girar, no empujar",
-"Dead bug":"Lumbar pegada al suelo todo el rato",
-"Bird dog":"Sin rotar la cadera al estirar",
-"Elevación de piernas colgado":"Sube con el abdomen, no con las piernas",
-"Farmer's carry":"Sin muñequeras: el agarre es el punto",
-"Suitcase carry":"No te inclines hacia el lado del peso",
-"Colgado en barra":"Hombros activos y respira",
-"Isométrico de cuello":"Presión suave, cuatro direcciones",
-"Sentadilla hack":"Espalda pegada al respaldo, baja controlado",
-"Peso muerto convencional":"Barra rozando las canillas, espalda neutra",
-"Elevación de gemelos sentado":"Pausa arriba, baja hasta estirar del todo",
-"Abductores en máquina":"Abre sin despegar la espalda del respaldo",
-"Aductores en máquina":"Cierra controlado, sin golpear las placas",
-"Patada de glúteo en polea":"Empuja con el talón, sin arquear la espalda",
-"Flexión de cadera en polea":"Rodilla al pecho como en la pedaleada, torso firme",
-"Mariposa (pec deck)":"Codos a la altura del pecho, junta sin golpear",
-"Cruce de poleas":"Codos algo flexionados, cruza al frente y abre lento",
-"Press de pecho en máquina":"Omóplatos apoyados, no bloquees los codos",
-"Press de hombro en máquina":"Costillas abajo, sube sin encoger el cuello",
-"Flexiones de brazos":"Cuerpo en tabla, codos a 45 grados",
-"Fondos en banco":"Hombros abajo, baja hasta 90 grados de codo",
-"Mariposa inversa (pec deck)":"Abre con los codos, aprieta entre los omóplatos",
-"Curl en polea baja":"Codos pegados al cuerpo, sin balanceo",
-"Curl predicador":"Apoya el tríceps, no extiendas del todo abajo",
-"Remo en T":"Pecho apoyado, lleva los codos hacia atrás",
-"Dominadas asistidas":"Hombros abajo antes de empezar a tirar",
-"Crunch en polea":"Enrolla la columna, no tires con los brazos",
-"Giro ruso":"Gira desde el tronco, pies y cadera firmes",
-"Elevación de rodillas en paralelas":"Sube sin balancearte, baja lento"
-};
+/* una pista de técnica por ejercicio (js/biblioteca.js) */
+const TIP={}; BIBLIOTECA_LISTA.forEach(e=>{ if(e.pista) TIP[e.nombre]=e.pista });
 const tip=n=>TIP[n]||"Controla la bajada y evita el impulso";
-/* figura del ejercicio (js/figuras.js): el músculo que trabaja va en dorado */
-const figura=n=>`<span class="fig" aria-hidden="true">${FIGURAS.ejercicio(n,sectorDe(n))}</span>`;
+/* figura del ejercicio (js/figuras.js): el músculo que trabaja va en dorado.
+   Si el ejercicio no tiene pose propia, usa el «dibujo» que le diste (biblioteca o ejercicio
+   propio) o, si no, el ejercicio de la biblioteca más parecido por nombre y músculo. */
+const raiz=w=>w.slice(0,5);
+const palabras=n=>normal(n).replace(/[^a-z0-9 ]/g," ").split(/\s+/).filter(w=>w.length>2&&!["con","del","las","los","una"].includes(w)).map(raiz);
+const CON_POSE=BIBLIOTECA_LISTA.filter(e=>FIGURAS.tiene(e.nombre));
+const DF={}; CON_POSE.forEach(e=>new Set(palabras(e.nombre)).forEach(w=>{DF[w]=(DF[w]||0)+1}));
+/* figura de muestra por músculo, cuando el nombre no se parece a nada */
+const REPRESENTA={"Cuádriceps":"Sentadilla goblet","Glúteos":"Hip thrust","Isquios":"Peso muerto rumano",
+  "Gemelos":"Elevación de gemelos","Pecho":"Press banca","Hombro":"Press militar mancuernas","Tríceps":"Tríceps en polea",
+  "Espalda":"Remo con barra","Bíceps":"Curl barra Z","Trapecio":"Encogimientos de trapecio","Core":"Plancha frontal",
+  "Agarre":"Farmer's carry","Cuello":"Isométrico de cuello"};
+function candidatos(n,m){
+  const ws=new Set(palabras(n||""));
+  if(!m) m=SECTORES.find(z=>ws.has(raiz(normal(z))))||"";     // «Espalda baja» → Espalda
+  const ls=CON_POSE.map(e=>{
+    let p=0; new Set(palabras(e.nombre)).forEach(w=>{ if(ws.has(w)) p+=1/DF[w] });
+    return [e.nombre,p,e.musculo===m];
+  }).filter(([,p,mismo])=>p>0&&(mismo||!m)).sort((a,b)=>b[1]-a[1]).map(([x])=>x);
+  /* luego los demás del mismo músculo, empezando por el de muestra */
+  const resto=m?[REPRESENTA[m]].concat(CON_POSE.filter(e=>e.musculo===m).map(e=>e.nombre)):[];
+  return [...new Set(ls.concat(resto).filter(Boolean))];
+}
+function figuraDe(n){
+  if(FIGURAS.tiene(n)) return n;
+  const b=BIBLIOTECA_LISTA.find(e=>e.nombre===n); if(b&&b.dibujo&&FIGURAS.tiene(b.dibujo)) return b.dibujo;
+  const p=misEjercicios.find(e=>e.n===n); if(!b&&p&&p.f&&FIGURAS.tiene(p.f)) return p.f;
+  return candidatos(n,sectorDe(n))[0]||"_";
+}
+const figura=n=>`<span class="fig" aria-hidden="true">${FIGURAS.ejercicio(figuraDe(n),sectorDe(n))}</span>`;
+/* fila para elegir el dibujo: los más parecidos primero */
+const elegirDibujo=(n,m,actual,attr)=>{
+  const ls=[...new Set([actual].concat(candidatos(n,m)).filter(Boolean))].slice(0,8);
+  return `<div class="dibujos">${ls.map(x=>`<button class="dib${x===actual?" on":""}" ${attr}="${esc(x)}" aria-label="Dibujo de ${esc(x)}">${FIGURAS.ejercicio(x,m)}</button>`).join("")}</div>`;
+};
 
 /* ---------- estado ---------- */
 let exportando=false, importando=false;
 let versionNueva=false, versionApp="";   // ver «versión nueva» al final
 let vista="inicio", sesion=null, historial=[], unidad="kg", detalle=null, claveVista=null, busqueda="", reordenar=false, rutinasPropias=[], panelRut=false, filtroSector="", modoEdicion=false, basesOcultas=[],
-  misEjercicios=[], nuevoEj=null, gruposRut=[], zonasSel=new Set(),
+  misEjercicios=[], nuevoEj=null, editFig=null, gruposRut=[], zonasSel=new Set(),
   finArmado=false;
 
 /* ---------- confirmaciones ----------
@@ -1017,8 +949,8 @@ function semilla(e){
   return s;
 }
 function buscarCampos(n){
-  const p=misEjercicios.find(e=>e.n===n); if(p) return TIPO[p.t]||P;
   for(const[,ls]of BIBLIOTECA){const h=ls.find(([x])=>x===n); if(h) return TIPO[h[1]]||P}
+  const p=misEjercicios.find(e=>e.n===n); if(p) return TIPO[p.t]||P;
   for(const s of historial){const e=(s.ejercicios||[]).find(x=>x.n===n); if(e&&e.c) return e.c}
   return P;
 }
@@ -1041,7 +973,7 @@ function vZonas(app,bin){
   const sel=[...zonasSel];
   const usados=new Set(sesion.ejercicios.map(e=>e.n));
   const reco=[];
-  misEjercicios.forEach(e=>{ if(zonasSel.has(e.m)) reco.push([e.n,TIPO[e.t]||P,e.m]) });
+  misEjercicios.forEach(e=>{ if(zonasSel.has(e.m)&&!enBiblioteca(e.n)) reco.push([e.n,TIPO[e.t]||P,e.m]) });
   BIBLIOTECA.forEach(([,ls])=>ls.forEach(([n,t,m])=>{ if(zonasSel.has(m)) reco.push([n,TIPO[t]||P,m]) }));
   reco.sort((a,b)=>sel.indexOf(a[2])-sel.indexOf(b[2]));
   const enSesion=sesion.ejercicios.length;
@@ -1080,13 +1012,13 @@ function vZonas(app,bin){
     <button class="btn" id="volverSes" ${enSesion?"":"disabled"}>Entrenar${enSesion?" · "+enSesion:""}</button>`;
 }
 
-const cuentaBiblioteca=()=>BIBLIOTECA.reduce((t,[,ls])=>t+ls.length,0)+misEjercicios.length;
+const cuentaBiblioteca=()=>BIBLIOTECA.reduce((t,[,ls])=>t+ls.length,0)+misEjercicios.filter(e=>!enBiblioteca(e.n)).length;
 function vBiblioteca(app,bin){
   const mirando=!sesion;                      // abierta desde Inicio: solo consulta
   const q=normal(busqueda.trim());
   const tipoTxt=c=>c===R?"repeticiones":c===S?"segundos":c===D?"peso y metros":"peso y repeticiones";
   const enBase=n=>BIBLIOTECA.some(([,ls])=>ls.some(([x])=>x===n));
-  const registrados=misEjercicios.map(e=>[e.n,TIPO[e.t]||P,e.m||""]);
+  const registrados=misEjercicios.filter(e=>!enBiblioteca(e.n)).map(e=>[e.n,TIPO[e.t]||P,e.m||""]);
   const deSesiones=[...new Set(historial.flatMap(s=>(s.ejercicios||[]).map(e=>e.n)))]
     .filter(n=>!enBase(n)&&!misEjercicios.some(e=>e.n===n))
     .map(n=>{const h=historial.find(s=>(s.ejercicios||[]).some(e=>e.n===n));
@@ -1115,6 +1047,8 @@ function vBiblioteca(app,bin){
       <div class="chips" style="margin:0">
         ${SECTORES.map(s=>`<button class="chip ${nuevoEj.m===s?"on":""}" data-nsector="${esc(s)}">${esc(s)}</button>`).join("")}
       </div>
+      ${nuevoEj.m||nuevoEj.n.trim()?`<p style="font-size:12px;color:var(--muted);margin:11px 0 7px">Dibujo (el más parecido viene marcado)</p>
+      ${elegirDibujo(nuevoEj.n,nuevoEj.m,nuevoEj.f||candidatos(nuevoEj.n,nuevoEj.m)[0],"data-nfig")}`:""}
       <p style="font-size:12px;color:var(--muted);margin:11px 0 7px">¿Qué anotas en cada serie?</p>
       <div class="chips" style="margin:0">
         <button class="chip ${nuevoEj.t==="p"?"on":""}" data-ntipo="p">Peso y reps</button>
@@ -1141,9 +1075,10 @@ function vBiblioteca(app,bin){
           ${mirando?`<span style="display:block;font-size:11.5px;color:var(--muted);font-weight:400;margin-top:3px">${
             u?`Última vez <b style="color:var(--fg)">${esc(resumenSets(u.sets))}</b> · ${fechaCorta(u.fecha)}`:esc(tip(n))}</span>`:""}</span>
         ${mirando?(modoEdicion&&misEjercicios.some(x=>x.n===n)
-            ?`<button class="mvx${armado("ej:"+n)?" peligro":""}" data-borrarej="${esc(n)}">Borrar</button>`:"")
+            ?`<button class="mvx" data-dibujo="${esc(n)}">Dibujo</button><button class="mvx${armado("ej:"+n)?" peligro":""}" data-borrarej="${esc(n)}">Borrar</button>`:"")
           :`<span style="font-family:var(--f-disp);font-size:22px;color:var(--accent);flex:none">${usados.has(n)?"✓":"+"}</span>`}
-        </${mirando?"div":"button"}>`}).join("")).join("")
+        </${mirando?"div":"button"}>${mirando&&modoEdicion&&editFig===n
+          ?`<div class="prog" style="margin:-2px 0 9px;padding:10px 12px"><p style="font-size:12px;color:var(--muted);margin:0 0 7px">Elige el dibujo de ${esc(n)}</p>${elegirDibujo(n,m,figuraDe(n),"data-efig")}</div>`:""}`}).join("")).join("")
       :`<div class="vacio" style="margin-top:14px"><strong>Sin resultados</strong>${
         filtroSector?"Prueba con otro sector o toca Todo."
         :mirando?"Los ejercicios propios aparecen aquí después de usarlos una vez."
@@ -1349,7 +1284,7 @@ document.addEventListener("pointerdown",ev=>{
 
 document.addEventListener("click",ev=>{
   if(!ev.target||!ev.target.closest) return;
-  const t=ev.target.closest("[data-ir],[data-abrir],[data-ok],[data-ver],[data-usar],[data-uniej],[data-unihist],[data-copia],[data-borrarses],[data-saca],[data-mas],[data-menos],[data-add],[data-quita],[data-quitaSes],[data-sector],[data-nsector],[data-ntipo],[data-borrarej],[data-borrarRut],[data-editarRut],[data-copiarRut],[data-ocultarbase],[data-crear],[data-zona],#cancelar,#terminar,#addEj,#atras,#tema,#uni,#borrar,#volverSes,#ordenar,#finOrden,#confSi,#confNo,#guardarRut,#rutOk,#guardarCambios,#actualizarRut,#verRutinas,#crearRutina,#retomar,#restaurarBases,#irSesiones,#nuevoEjercicio,#guardarEj,#cancelarEj,#descartarCurso,#resetCortes,#exportar,#importar,#reabrir,#finSin,#finMarcar,#finVolver");
+  const t=ev.target.closest("[data-ir],[data-abrir],[data-ok],[data-ver],[data-usar],[data-uniej],[data-unihist],[data-copia],[data-borrarses],[data-saca],[data-mas],[data-menos],[data-add],[data-quita],[data-quitaSes],[data-sector],[data-nsector],[data-ntipo],[data-nfig],[data-dibujo],[data-efig],[data-borrarej],[data-borrarRut],[data-editarRut],[data-copiarRut],[data-ocultarbase],[data-crear],[data-zona],#cancelar,#terminar,#addEj,#atras,#tema,#uni,#borrar,#volverSes,#ordenar,#finOrden,#confSi,#confNo,#guardarRut,#rutOk,#guardarCambios,#actualizarRut,#verRutinas,#crearRutina,#retomar,#restaurarBases,#irSesiones,#nuevoEjercicio,#guardarEj,#cancelarEj,#descartarCurso,#resetCortes,#exportar,#importar,#reabrir,#finSin,#finMarcar,#finVolver");
   if(!t) return;
   // cualquier otro toque cancela las confirmaciones pendientes de la sesión
   if(finArmado&&!["terminar","finSin","finMarcar","finVolver"].includes(t.id)) finArmado=false;
@@ -1369,7 +1304,7 @@ function manejarClick(t){
       modoEdicion=!modoEdicion; render();
       avisar(modoEdicion
         ?(vista==="historial"?"Puedes borrar sesiones"
-          :vista==="rutinas"?"Puedes borrar rutinas":"Puedes borrar los ejercicios que agregaste")
+          :vista==="rutinas"?"Puedes borrar rutinas":"Puedes cambiar el dibujo o borrar los ejercicios que agregaste")
         :"Listo");
       return}
     if(vista==="sesion"){                           // dentro de una rutina propia: edita esa misma
@@ -1411,6 +1346,11 @@ function manejarClick(t){
     const el=document.getElementById("nuevoNom"); if(el&&!nuevoEj.n) el.focus(); return}
   if(t.id==="cancelarEj"){ nuevoEj=null; render(); return}
   if(t.dataset.nsector){ if(nuevoEj){nuevoEj.m=nuevoEj.m===t.dataset.nsector?"":t.dataset.nsector; render()} return}
+  if(t.dataset.nfig){ if(nuevoEj){nuevoEj.f=t.dataset.nfig; render()} return}
+  if(t.dataset.dibujo){ editFig=editFig===t.dataset.dibujo?null:t.dataset.dibujo; render(); return}
+  if(t.dataset.efig){ const f=t.dataset.efig, n=editFig;
+    misEjercicios=misEjercicios.map(e=>e.n===n?Object.assign({},e,{f:f}):e); editFig=null;
+    guardarConfig(); render(); avisar("Dibujo cambiado"); return}
   if(t.dataset.ntipo){ if(nuevoEj){nuevoEj.t=t.dataset.ntipo; render()} return}
   if(t.id==="guardarEj"){
     const el=document.getElementById("nuevoNom"), n=((el?el.value:nuevoEj.n)||"").trim();
@@ -1419,7 +1359,8 @@ function manejarClick(t){
     const clave=normal(n);
     if(misEjercicios.some(e=>normal(e.n)===clave)||BIBLIOTECA.some(([,ls])=>ls.some(([x])=>normal(x)===clave))){
       avisar("«"+n+"» ya está en la biblioteca"); return}
-    misEjercicios=misEjercicios.concat({n:n,t:nuevoEj.t||"p",m:nuevoEj.m});
+    const f=nuevoEj.f||candidatos(n,nuevoEj.m)[0];
+    misEjercicios=misEjercicios.concat(Object.assign({n:n,t:nuevoEj.t||"p",m:nuevoEj.m},f?{f:f}:{}));
     guardarConfig();
     const conSesion=!!sesion;
     nuevoEj=null; busqueda="";
