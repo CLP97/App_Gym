@@ -141,6 +141,8 @@ function dibujar(P,estilo){
 /* ángulos: ua/fa/th/sh/ft = [cercano, lejano]. hip = posición de la cadera. */
 const PISO=(y,x1,x2)=>({t:"piso",x1,x2,y});
 const MANC=(h="hand0",a=0,l=6)=>({t:"manc",p:h,a,l});
+/* mancuerna vista de punta (agarre prono o supino visto de lado): se ve el disco */
+const PUNTA=(h="hand0")=>({t:"disco",p:h,r:4.6});
 const POSES={
 /* Piernas */
 "Sentadilla goblet":{hip:[44,60],t:-72,ua:[72,76],fa:[-78,-74],th:[4,10],sh:[106,102],ft:[0,0],eq:[MANC("hand0",90,5),PISO()]},
@@ -167,9 +169,11 @@ const POSES={
 "Patada de glúteo en polea":{hip:[50,50],t:-50,ua:[30,34],fa:[10,14],th:[160,92],sh:[160,90],ft:[90,0],eq:[{t:"poste",p:"hand0",dp:[3,-14]},{t:"linea",a:"ank0",b:"hand0",db:[3,0],bsuelo:true},PISO()]},
 "Flexión de cadera en polea":{hip:[54,52],t:-92,ua:[95,96],fa:[60,60],th:[0,92],sh:[90,90],ft:[0,0],eq:[{t:"poste",p:[8,40]},{t:"linea",a:"ank0",b:[8,0],bsuelo:true},PISO()]},
 /* Empuje */
-"Press banca":{hip:[62,60],t:180,h:180,ua:[-90,-92],fa:[-90,-90],th:[4,6],sh:[95,95],ft:[0,0],eq:[{t:"disco",p:"hand0",r:8},{t:"paralela",a:"hip",b:"nk",lado:-1,ext:[8,4]},{t:"poste",p:"mid",dp:[0,4.5]},PISO()]},
-"Press banca mancuernas":{hip:[62,60],t:180,h:180,ua:[-90,-92],fa:[-90,-90],th:[4,6],sh:[95,95],ft:[0,0],eq:[MANC("hand0",0,6),{t:"paralela",a:"hip",b:"nk",lado:-1,ext:[8,4]},{t:"poste",p:"mid",dp:[0,4.5]},PISO()]},
-"Press inclinado mancuernas":{hip:[56,66],t:-140,h:-140,ua:[-88,-92],fa:[-90,-90],th:[-6,0],sh:[92,94],ft:[0,0],eq:[MANC("hand0",0,6),{t:"paralela",a:"hip",b:"nk",lado:-1,ext:[2,6]},{t:"banco",a:"hip",da:[-4,4.5],b:"hip",db:[16,4.5]},{t:"poste",p:"hip",dp:[6,4.5]},PISO()]},
+"Press banca":{hip:[62,60],t:180,h:180,so:5,ua:[-90,-92],fa:[-90,-90],th:[4,6],sh:[95,95],ft:[0,0],eq:[{t:"disco",p:"hand0",r:8},{t:"paralela",a:"hip",b:"nk",lado:-1,ext:[8,12]},{t:"poste",p:"mid",dp:[0,4.5]},PISO()]},
+"Press banca mancuernas":{hip:[62,60],t:180,h:180,so:5,ua:[-90,-92],fa:[-90,-90],th:[4,6],sh:[95,95],ft:[0,0],eq:[PUNTA(),{t:"paralela",a:"hip",b:"nk",lado:-1,ext:[8,12]},{t:"poste",p:"mid",dp:[0,4.5]},PISO()]},
+"Press inclinado mancuernas":{hip:[56,66],t:-140,h:-140,so:6,ua:[-90,-92],fa:[-90,-90],th:[-6,0],sh:[92,94],ft:[0,0],eq:[PUNTA(),{t:"paralela",a:"hip",b:"nk",lado:-1,ext:[2,14]},{t:"banco",a:"hip",da:[-4,4.5],b:"hip",db:[16,4.5]},{t:"poste",p:"hip",dp:[6,4.5]},PISO()]},
+"Press banca inclinada":{hip:[56,66],t:-140,h:-140,so:6,ua:[-90,-92],fa:[-90,-90],th:[-6,0],sh:[92,94],ft:[0,0],eq:[{t:"disco",p:"hand0",r:8},{t:"paralela",a:"hip",b:"nk",lado:-1,ext:[2,14]},{t:"banco",a:"hip",da:[-4,4.5],b:"hip",db:[16,4.5]},{t:"poste",p:"hip",dp:[6,4.5]},PISO()]},
+"Cruce poleas pecho alto":{front:true,hip:[50,58],t:-90,sw:9,hw:5,ua:[105,75],fa:[-40,-140],th:[95,85],sh:[90,90],ft:[180,0],eq:[{t:"linea",a:"hand0",b:[6,0],bsuelo:true},{t:"linea",a:"hand1",b:[94,0],bsuelo:true},PISO()]},
 "Aperturas":{front:true,hip:[50,66],t:-90,sw:9,hw:6,ua:[176,4],fa:[-166,-14],th:[100,80],sh:[90,90],ft:[180,0],L:{th:16},eq:[{t:"rect",x:39,y:24,w:22,h:46,rx:3},MANC("hand0",90,5),MANC("hand1",90,5)]},
 "Press militar mancuernas":{front:true,hip:[50,58],t:-90,sw:9,hw:5,ua:[-160,-20],fa:[-95,-85],th:[95,85],sh:[90,90],ft:[180,0],eq:[MANC("hand0",0,5),MANC("hand1",0,5),PISO()]},
 "Press militar barra":{front:true,hip:[50,58],t:-90,sw:9,hw:5,ua:[-165,-15],fa:[-92,-88],th:[95,85],sh:[90,90],ft:[180,0],eq:[{t:"barra",ab:"hands",x:10},PISO()]},
@@ -198,7 +202,7 @@ const POSES={
 "Encogimientos de trapecio":{front:true,hip:[50,58],t:-90,sw:9,hw:5,ua:[96,84],fa:[92,88],th:[95,85],sh:[90,90],ft:[180,0],eq:[MANC("hand0",90,5),MANC("hand1",90,5),{t:"flecha",p:"sho0",dp:[-2,-8]},{t:"flecha",p:"sho1",dp:[2,-8]},PISO()]},
 "Curl barra Z":{hip:[50,58],t:-90,ua:[92,90],fa:[-50,-48],th:[92,88],sh:[90,90],ft:[0,0],eq:[{t:"disco",p:"hand0",r:5},PISO()]},
 "Curl martillo":{front:true,hip:[50,58],t:-90,sw:9,hw:5,ua:[94,86],fa:[-84,88],th:[95,85],sh:[90,90],ft:[180,0],eq:[MANC("hand0",90,5),MANC("hand1",90,5),PISO()]},
-"Curl con mancuernas":{hip:[50,58],t:-90,ua:[92,90],fa:[-50,90],th:[92,88],sh:[90,90],ft:[0,0],eq:[MANC("hand0",0,5),PISO()]},
+"Curl con mancuernas":{hip:[50,58],t:-90,ua:[92,90],fa:[-50,90],th:[92,88],sh:[90,90],ft:[0,0],eq:[PUNTA(),PISO()]},
 "Mariposa inversa (pec deck)":{front:true,hip:[50,62],t:-90,sw:9,hw:6,ua:[176,4],fa:[178,2],th:[100,80],sh:[90,90],ft:[180,0],L:{th:14},eq:[{t:"barra",a:"hand0",da:[0,-6],b:"hand0",db:[0,6]},{t:"barra",a:"hand1",da:[0,-6],b:"hand1",db:[0,6]},{t:"banco",a:[34,66],b:[66,66]}]},
 "Curl en polea baja":{hip:[46,58],t:-90,ua:[92,90],fa:[-55,-50],th:[92,88],sh:[90,90],ft:[0,0],eq:[{t:"linea",a:"hand0",b:[88,0],bsuelo:true},{t:"poste",p:[90,60]},PISO()]},
 "Curl predicador":{hip:[38,64],t:-88,ua:[50,52],fa:[-50,-48],th:[0,4],sh:[90,90],ft:[0,0],eq:[{t:"paralela",a:"sho0",b:"elb0",lado:1,off:3.5,ext:[-2,3]},{t:"poste",p:"elb0",dp:[2,4]},{t:"disco",p:"hand0",r:5},{t:"banco",a:"hip",da:[-10,4.5],b:"hip",db:[10,4.5]},{t:"poste",p:"hip",dp:[-2,4.5]},PISO()]},
@@ -219,6 +223,7 @@ const POSES={
 "Crunch en polea":{hip:[40,54],t:-40,h:20,ua:[60,62],fa:[-120,-118],th:[90,92],sh:[180,180],ft:[180,180],eq:[{t:"linea",a:"hand0",b:[86,4]},PISO()]},
 "Giro ruso":{hip:[50,66],t:-120,h:-110,ua:[50,54],fa:[-10,-6],th:[-35,-30],sh:[40,44],ft:[0,0],eq:[{t:"disco",p:"hand0",r:6},PISO()]},
 "Elevación de rodillas en paralelas":{hip:[44,62],t:-90,ua:[90,90],fa:[0,0],th:[-10,-6],sh:[90,90],ft:[0,0],eq:[{t:"rect",x:42,y:48,w:22,h:4},{t:"banco",a:[38,30],b:[38,96]}]},
+"Espalda baja":{hip:[50,52],t:-40,h:-40,ua:[70,74],fa:[-150,-146],th:[128,130],sh:[128,130],ft:[60,60],eq:[{t:"paralela",a:"hip",b:"knee0",lado:-1,off:4.5,ext:[4,-10]},{t:"rueda",p:"ank0",dp:[-3,-3],r:3.2},{t:"paralela",a:"hip",b:"ank0",lado:-1,off:10,ext:[-4,4]},{t:"poste",p:"hip",dp:[6,8]},PISO()]},
 /* para ejercicios propios sin dibujo: de pie con mancuernas */
 "_":{front:true,hip:[50,58],t:-90,sw:9,hw:5,ua:[98,82],fa:[92,88],th:[95,85],sh:[90,90],ft:[180,0],eq:[MANC("hand0",90,5),MANC("hand1",90,5),PISO()]}
 };
