@@ -172,6 +172,8 @@ const POSES={
 "Press banca":{hip:[62,60],t:180,h:180,so:5,ua:[-90,-92],fa:[-90,-90],th:[4,6],sh:[95,95],ft:[0,0],eq:[{t:"disco",p:"hand0",r:8},{t:"paralela",a:"hip",b:"nk",lado:-1,ext:[8,12]},{t:"poste",p:"mid",dp:[0,4.5]},PISO()]},
 "Press banca mancuernas":{hip:[62,60],t:180,h:180,so:5,ua:[-90,-92],fa:[-90,-90],th:[4,6],sh:[95,95],ft:[0,0],eq:[PUNTA(),{t:"paralela",a:"hip",b:"nk",lado:-1,ext:[8,12]},{t:"poste",p:"mid",dp:[0,4.5]},PISO()]},
 "Press inclinado mancuernas":{hip:[56,66],t:-140,h:-140,so:6,ua:[-90,-92],fa:[-90,-90],th:[-6,0],sh:[92,94],ft:[0,0],eq:[PUNTA(),{t:"paralela",a:"hip",b:"nk",lado:-1,ext:[2,14]},{t:"banco",a:"hip",da:[-4,4.5],b:"hip",db:[16,4.5]},{t:"poste",p:"hip",dp:[6,4.5]},PISO()]},
+"Press banca inclinada":{hip:[56,66],t:-140,h:-140,so:6,ua:[-90,-92],fa:[-90,-90],th:[-6,0],sh:[92,94],ft:[0,0],eq:[{t:"disco",p:"hand0",r:8},{t:"paralela",a:"hip",b:"nk",lado:-1,ext:[2,14]},{t:"banco",a:"hip",da:[-4,4.5],b:"hip",db:[16,4.5]},{t:"poste",p:"hip",dp:[6,4.5]},PISO()]},
+"Cruce poleas pecho alto":{front:true,hip:[50,58],t:-90,sw:9,hw:5,ua:[105,75],fa:[-40,-140],th:[95,85],sh:[90,90],ft:[180,0],eq:[{t:"linea",a:"hand0",b:[6,0],bsuelo:true},{t:"linea",a:"hand1",b:[94,0],bsuelo:true},PISO()]},
 "Aperturas":{front:true,hip:[50,66],t:-90,sw:9,hw:6,ua:[176,4],fa:[-166,-14],th:[100,80],sh:[90,90],ft:[180,0],L:{th:16},eq:[{t:"rect",x:39,y:24,w:22,h:46,rx:3},MANC("hand0",90,5),MANC("hand1",90,5)]},
 "Press militar mancuernas":{front:true,hip:[50,58],t:-90,sw:9,hw:5,ua:[-160,-20],fa:[-95,-85],th:[95,85],sh:[90,90],ft:[180,0],eq:[MANC("hand0",0,5),MANC("hand1",0,5),PISO()]},
 "Press militar barra":{front:true,hip:[50,58],t:-90,sw:9,hw:5,ua:[-165,-15],fa:[-92,-88],th:[95,85],sh:[90,90],ft:[180,0],eq:[{t:"barra",ab:"hands",x:10},PISO()]},
