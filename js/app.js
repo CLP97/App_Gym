@@ -255,6 +255,7 @@ function centrarFiguras(){
 
 /* ---------- estado ---------- */
 let exportando=false, importando=false;
+let versionNueva=false, versionApp="";   // ver «versión nueva» al final
 let vista="inicio", sesion=null, historial=[], unidad="kg", detalle=null, claveVista=null, busqueda="", reordenar=false, rutinasPropias=[], panelRut=false, filtroSector="", modoEdicion=false, basesOcultas=[],
   misEjercicios=[], nuevoEj=null, gruposRut=[], zonasSel=new Set(),
   finArmado=false;
@@ -550,7 +551,7 @@ function render(){
     sub.textContent=reordenar?"Cambiando el orden":(sesion.sub||fechaLarga(sesion.fecha)); vSesion(app,bin); barra.hidden=false }
   else if(vista==="historial"){ tit.textContent="Historial";
     sub.textContent=modoEdicion?"Modificando: puedes borrar":pl(historial.length,"sesión","sesiones"); vHistorial(app) }
-  else if(vista==="progreso"){ tit.textContent="Progresión"; sub.textContent="Peso máximo por sesión"; vProgreso(app) }
+  else if(vista==="progreso"){ tit.textContent="Progresión"; sub.textContent="Lo mejor de cada sesión"; vProgreso(app) }
   else if(vista==="detalle"){ tit.textContent=fechaLarga(detalle.fecha); sub.textContent=detalle.nombre; vDetalle(app) }
   else if(vista==="biblioteca"){ tit.textContent="Biblioteca";
     sub.textContent=sesion?"Agregar a "+sesion.nombre:cuentaBiblioteca()+" ejercicios";
@@ -644,7 +645,11 @@ function vInicio(app){
     .sort((a,b)=>usoRut.get(b.clave).ts-usoRut.get(a.clave).ts).slice(0,2);
   const c=leerCurso();
   const hechasC=c?c.ejercicios.reduce((a,e)=>a+(e.sets||[]).filter(hechoSet).length,0):0;
+  const rp=c?null:estadoRespaldo();
   app.innerHTML=`
+    ${versionNueva?`<div class="nueva" role="status"><span>Versión nueva lista. Se usa al reabrir la app.</span>
+      <button id="reabrir" class="mini acc">Reabrir ahora</button></div>`:""}
+    ${rp&&rp.toca?`<div class="sec-lbl">Respaldo</div>${botonRespaldo(rp)}`:""}
     ${c?`<div class="sec-lbl">Sesión sin terminar</div>
       <div class="pick"><button class="pick-card" id="retomar">
         <h2 style="font-size:21px">Continuar ${esc(c.nombre)}</h2>
@@ -666,7 +671,7 @@ function vInicio(app){
     ${historial.length?`
       <div class="pick" style="grid-template-columns:1fr 1fr">
         <button class="pick-card alt" data-ir="historial" style="padding:13px 14px"><h2 style="font-size:18px">Historial</h2><p>${pl(historial.length,"sesión","sesiones")} · última ${fechaCorta(u.fecha)}</p></button>
-        <button class="pick-card alt" data-ir="progreso" style="padding:13px 14px"><h2 style="font-size:18px">Progresión</h2><p>Peso por ejercicio</p></button>
+        <button class="pick-card alt" data-ir="progreso" style="padding:13px 14px"><h2 style="font-size:18px">Progresión</h2><p>Peso, reps y segundos</p></button>
       </div>
       `
     :`<div class="vacio"><strong>Sin sesiones todavía</strong>
@@ -681,7 +686,8 @@ function vInicio(app){
     Cada serie se puede cambiar por separado. Esta es la unidad de las series nuevas y la que usa la progresión.</p>
     ${cortesTotal()?`<p class="aviso" style="margin-top:10px">La app se cerró sola <b style="color:var(--accent)">${cortesTotal()}</b> ${
       cortesTotal()===1?"vez":"veces"} a mitad de una sesión.
-      <button id="resetCortes" class="mini" style="margin-left:6px">Reiniciar</button></p>`:""}`;
+      <button id="resetCortes" class="mini" style="margin-left:6px">Reiniciar</button></p>`:""}
+    ${versionApp?`<p class="aviso" style="margin-top:10px">Versión ${esc(versionApp)}</p>`:""}`;
 }
 
 function vSesion(app,bin){
@@ -880,9 +886,34 @@ function filaSerie(e,s,i,j){
   </div>`;
 }
 
-function botonExportar(){
-  const n=historial.length;
+/* ---------- recordatorio de respaldo ----------
+   Los datos viven solo en el teléfono: si se pierde o se borra la app, lo único
+   que queda es el último archivo exportado. Se cuenta qué sesiones no estaban en
+   ese archivo y, si pasaron 14 días o más con sesiones nuevas, Inicio lo recuerda */
+const DIAS_RESPALDO=14;
+function estadoRespaldo(){
+  const r=lsRespaldo(), ya=new Set(r?r.ids:[]);
+  const pend=historial.filter(s=>!ya.has(String(s.id))).length;
+  const dias=r?Math.max(0,Math.floor((inicioDia(Date.now())-inicioDia(r.ts))/864e5)):null;
+  return {r,dias,pend,toca:pend>0&&(!r||dias>=DIAS_RESPALDO)};
+}
+const inicioDia=t=>{const d=new Date(t); d.setHours(0,0,0,0); return d.getTime()};
+function textoRespaldo(e){
+  const cuando=!e.r?"Aún no exportas desde este teléfono"
+    :"Último respaldo "+(e.dias===0?"hoy":e.dias===1?"ayer":"hace "+e.dias+" días");
+  return cuando+(e.pend?" · "+pl(e.pend,"sesión sin respaldar","sesiones sin respaldar"):e.r?" · todo respaldado":"");
+}
+function botonRespaldo(e){
   return `<button class="exportar" id="exportar" ${exportando?"disabled":""}>
+    <span class="ico" aria-hidden="true">⤓</span>
+    <span style="flex:1;min-width:0"><b>${exportando?"Preparando…":"Respaldar ahora"}</b>
+      <em>${esc(textoRespaldo(e))}</em></span>
+  </button>`;
+}
+function botonExportar(){
+  const n=historial.length, e=estadoRespaldo();
+  return `<p class="ult-resp${e.toca?" toca":""}">${esc(textoRespaldo(e))}</p>
+  <button class="exportar" id="exportar" ${exportando?"disabled":""} style="margin-top:6px">
     <span class="ico" aria-hidden="true">⤓</span>
     <span style="flex:1;min-width:0"><b>${exportando?"Preparando…":"Exportar"}</b>
       <em>Respaldo JSON: ${n} sesi${n===1?"ón":"ones"}, ${rutinasPropias.length} rutina${rutinasPropias.length===1?"":"s"} y ${misEjercicios.length} ejercicio${misEjercicios.length===1?"":"s"} tuyos</em></span>
@@ -940,35 +971,57 @@ function vDetalle(app){
       <button id="borrar" class="descartar${armado("det")?" peligro":""}">Borrar esta sesión</button></p>`;
 }
 
-function vProgreso(app){
+/* lo mejor de cada sesión por ejercicio. Con peso: el peso máximo (convertido a
+   la unidad por defecto). Sin peso (fondos, salto, rueda, planchas, isométricas):
+   el máximo de reps o de segundos. Un ejercicio que alguna vez llevó peso se
+   sigue por el peso */
+const MEDIDAS={peso:{u:()=>unidad,t:"peso"},reps:{u:()=>"reps",t:"reps"},seg:{u:()=>"s",t:"segundos"}};
+function mejorDeSesion(sets){
+  const max=vs=>{const v=vs.filter(x=>!isNaN(x)&&x>0); return v.length?Math.max(...v):null};
+  const vacio=v=>v==null||String(v).trim()==="";
+  return {
+    peso:max(sets.filter(x=>!vacio(x.peso)).map(x=>convertir(+x.peso,uniDe(x)))),
+    reps:max(sets.filter(x=>!vacio(x.reps)).map(x=>+x.reps)),
+    seg:max(sets.filter(x=>!vacio(x.seg)).map(x=>+x.seg))
+  };
+}
+function datosProgreso(){
   const mapa=new Map();
   [...historial].reverse().forEach(s=>(s.ejercicios||[]).forEach(e=>{
-    const hs=(e.sets||[]).filter(hechoSet)
-      .map(x=>convertir(+x.peso,uniDe(x))).filter(v=>!isNaN(v)&&v>0);
-    if(!hs.length) return;
+    const hs=(e.sets||[]).filter(hechoSet); if(!hs.length) return;
+    const m=mejorDeSesion(hs); if(m.peso==null&&m.reps==null&&m.seg==null) return;
     if(!mapa.has(e.n)) mapa.set(e.n,[]);
-    mapa.get(e.n).push({f:s.fecha,v:+Math.max(...hs).toFixed(1)});
+    mapa.get(e.n).push({f:s.fecha,...m});
   }));
-  const items=[...mapa.entries()].filter(([,v])=>v.length>=1).sort((a,b)=>b[1].length-a[1].length);
+  return [...mapa.entries()].map(([n,ses])=>{
+    const k=ses.some(p=>p.peso!=null)?"peso":ses.some(p=>p.reps!=null)?"reps":"seg";
+    return {n,k,pts:ses.filter(p=>p[k]!=null).map(p=>({f:p.f,v:+p[k].toFixed(1)}))};
+  }).sort((a,b)=>b.pts.length-a.pts.length);
+}
+function vProgreso(app){
+  const items=datosProgreso();
   if(!items.length){app.innerHTML=`<div style="height:18px"></div><div class="vacio"><strong>Aún no hay progresión</strong>
-    Necesitas al menos una sesión con pesos anotados. Con dos ya se dibuja la curva.</div>`;return}
-  app.innerHTML=`<div class="sec-lbl">Peso máximo por sesión · todo convertido a ${unidad}</div>`+items.map(([n,pts])=>{
-    const vals=pts.map(p=>p.v), ini=vals[0], fin=vals[vals.length-1], dif=fin-ini;
-    const sg=dif>0?"up":"flat", txt=dif>0?"+"+(+dif.toFixed(1))+" "+unidad:(pts.length<2?"sin referencia":"igual");
+    Necesitas al menos una sesión terminada con series marcadas. Con dos ya se dibuja la curva.</div>`;return}
+  const tarjeta=({n,k,pts})=>{
+    const u=MEDIDAS[k].u(), vals=pts.map(p=>p.v), ini=vals[0], fin=vals[vals.length-1], dif=fin-ini;
+    const sg=dif>0?"up":"flat", txt=dif>0?"+"+(+dif.toFixed(1))+" "+u:(pts.length<2?"sin referencia":dif<0?(+dif.toFixed(1))+" "+u:"igual");
     return `<div class="prog">
-      <h3><span>${esc(n)}</span><span class="delta ${sg} num">${fin} ${unidad}</span></h3>
+      <h3><span>${esc(n)}</span><span class="delta ${sg} num">${fin} ${u}</span></h3>
       <h3 style="font-size:11.5px;font-family:var(--f-body);font-weight:400;color:var(--muted);margin-top:3px">
-        <small>${pts.length} sesión${pts.length>1?"es":""} · desde ${fechaCorta(pts[0].f)}</small><small class="${sg}">${txt}</small></h3>
-      ${pts.length>1?linea(vals):""}</div>`;
-  }).join("");
+        <small>${k==="peso"?"":"máx. "+MEDIDAS[k].t+" · "}${pl(pts.length,"sesión","sesiones")} · desde ${fechaCorta(pts[0].f)}</small><small class="${sg}">${txt}</small></h3>
+      ${pts.length>1?linea(vals,u):""}</div>`;
+  };
+  const conPeso=items.filter(x=>x.k==="peso"), sinPeso=items.filter(x=>x.k!=="peso");
+  app.innerHTML=(conPeso.length?`<div class="sec-lbl">Peso máximo por sesión · todo en ${unidad}</div>`+conPeso.map(tarjeta).join(""):"")
+    +(sinPeso.length?`<div class="sec-lbl">Sin peso · máximo de reps o segundos</div>`+sinPeso.map(tarjeta).join(""):"");
 }
 
-function linea(vals){
+function linea(vals,u){
   const W=300,H=54,P=6, mn=Math.min(...vals), mx=Math.max(...vals), rg=(mx-mn)||1;
   const pt=i=>[P+(W-2*P)*(vals.length>1?i/(vals.length-1):.5), H-P-(H-2*P)*((vals[i]-mn)/rg)];
   const d=vals.map((v,i)=>{const[x,y]=pt(i);return (i?"L":"M")+x.toFixed(1)+" "+y.toFixed(1)}).join(" ");
   const[lx,ly]=pt(vals.length-1);
-  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Progresión: de ${mn} a ${mx}">
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Progresión: de ${mn} a ${mx}${u?" "+u:""}">
     <path d="${d} L ${lx} ${H-P} L ${P} ${H-P} Z" fill="var(--accent-soft)" stroke="none"></path>
     <path d="${d}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></path>
     <circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="3.5" fill="var(--accent)"></circle></svg>`;
@@ -1249,11 +1302,14 @@ function armarRespaldo(){
 }
 async function exportarRespaldo(){
   if(exportando) return;                         // dos toques seguidos no abren dos avisos
-  exportando=true; if(vista==="historial") render();
+  exportando=true; if(vista==="historial"||vista==="inicio") render();
   const r=armarRespaldo();
   const nombre="pesas-enduro-respaldo-"+hoyISO()+".json";
   const texto=JSON.stringify(r,null,2);
-  const fin=msg=>{exportando=false; if(vista==="historial") render(); if(msg) avisar(msg)};
+  const fin=(msg,ok)=>{
+    // anota qué sesiones quedaron en el archivo, para el recordatorio de Inicio
+    if(ok) lsRespaldo({ts:Date.now(),ids:r.sesiones.map(s=>String(s.id))});
+    exportando=false; if(vista==="historial"||vista==="inicio") render(); if(msg) avisar(msg)};
   const cuantas=r.conteo.sesiones+" sesi"+(r.conteo.sesiones===1?"ón":"ones");
   /* en iPhone la descarga falla con la app instalada: se abre el menú Compartir
      (Guardar en Archivos, AirDrop, correo…). En el resto, descarga directa. */
@@ -1263,7 +1319,7 @@ async function exportarRespaldo(){
     try{
       if(navigator.canShare({files:[archivo]})){
         await navigator.share({files:[archivo],title:nombre});
-        fin("Respaldo listo: "+cuantas); return}
+        fin("Respaldo listo: "+cuantas,true); return}
     }catch(e){
       if(e&&e.name==="AbortError"){ fin("Exportación cancelada"); return}
       // si compartir falla por otra razón, se intenta la descarga
@@ -1274,7 +1330,7 @@ async function exportarRespaldo(){
     const a=document.createElement("a"); a.href=url; a.download=nombre;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),30000);
-    fin("Respaldo descargado: "+cuantas);
+    fin("Respaldo descargado: "+cuantas,true);
   }catch(e){ fin("No se pudo exportar en este navegador") }
 }
 
@@ -1383,7 +1439,7 @@ document.addEventListener("pointerdown",ev=>{
 
 document.addEventListener("click",ev=>{
   if(!ev.target||!ev.target.closest) return;
-  const t=ev.target.closest("[data-ir],[data-abrir],[data-ok],[data-ver],[data-usar],[data-uniej],[data-unihist],[data-copia],[data-borrarses],[data-saca],[data-mas],[data-menos],[data-add],[data-quita],[data-quitaSes],[data-sector],[data-nsector],[data-ntipo],[data-borrarej],[data-borrarRut],[data-editarRut],[data-copiarRut],[data-ocultarbase],[data-crear],[data-zona],#cancelar,#terminar,#addEj,#atras,#tema,#uni,#borrar,#volverSes,#ordenar,#finOrden,#confSi,#confNo,#guardarRut,#rutOk,#guardarCambios,#actualizarRut,#verRutinas,#crearRutina,#retomar,#restaurarBases,#irSesiones,#nuevoEjercicio,#guardarEj,#cancelarEj,#descartarCurso,#resetCortes,#exportar,#importar,#finSin,#finMarcar,#finVolver");
+  const t=ev.target.closest("[data-ir],[data-abrir],[data-ok],[data-ver],[data-usar],[data-uniej],[data-unihist],[data-copia],[data-borrarses],[data-saca],[data-mas],[data-menos],[data-add],[data-quita],[data-quitaSes],[data-sector],[data-nsector],[data-ntipo],[data-borrarej],[data-borrarRut],[data-editarRut],[data-copiarRut],[data-ocultarbase],[data-crear],[data-zona],#cancelar,#terminar,#addEj,#atras,#tema,#uni,#borrar,#volverSes,#ordenar,#finOrden,#confSi,#confNo,#guardarRut,#rutOk,#guardarCambios,#actualizarRut,#verRutinas,#crearRutina,#retomar,#restaurarBases,#irSesiones,#nuevoEjercicio,#guardarEj,#cancelarEj,#descartarCurso,#resetCortes,#exportar,#importar,#reabrir,#finSin,#finMarcar,#finVolver");
   if(!t) return;
   // cualquier otro toque cancela las confirmaciones pendientes de la sesión
   if(finArmado&&!["terminar","finSin","finMarcar","finVolver"].includes(t.id)) finArmado=false;
@@ -1430,6 +1486,7 @@ function manejarClick(t){
   if(t.id==="atras"){ irAtras(); return}
   if(t.id==="exportar"){ exportarRespaldo(); return}
   if(t.id==="importar"){ elegirRespaldo(); return}
+  if(t.id==="reabrir"){ reabrirApp(); return}
   if(t.id==="volverSes"){
     if(!sesion){ vista="inicio"; render(); return}            // la biblioteca abierta para mirar
     if(!sesion.ejercicios.length&&!sesion.editando){avisar("Agrega al menos un ejercicio");return}
@@ -1765,6 +1822,38 @@ pedirPersistencia();
 
 /* ---------- uso sin conexión ----------
    el service worker guarda la app completa en el teléfono la primera vez que se abre */
+/* ---------- versión nueva ----------
+   Al publicar un cambio, el teléfono lo baja solo cuando tiene señal. La app ya
+   abierta sigue con la versión que cargó; la nueva se usa al reabrir. Inicio avisa
+   «Versión nueva lista» en vez de cambiar sin decir nada. La primera instalación
+   no avisa: ahí no había versión anterior */
+function preguntarVersion(sw){
+  if(!sw||!("MessageChannel" in self)) return;
+  try{
+    const ch=new MessageChannel();
+    ch.port1.onmessage=ev=>{ if(typeof ev.data==="string"&&!versionApp){ versionApp=ev.data; if(vista==="inicio") render() } };
+    sw.postMessage({tipo:"version"},[ch.port2]);   // un service worker antiguo no responde: no se muestra versión
+  }catch(e){}
+}
+async function reabrirApp(){
+  try{ await Almacen.vaciar() }catch(e){}         // lo pendiente queda escrito antes de recargar
+  location.reload();
+}
 if("serviceWorker" in navigator&&location.protocol!=="file:"){
-  addEventListener("load",()=>{ navigator.serviceWorker.register("sw.js").catch(()=>{}) });
+  const habia=!!navigator.serviceWorker.controller;
+  preguntarVersion(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{
+    if(!habia||versionNueva) return;
+    versionNueva=true;
+    if(vista==="inicio") render();
+    else if(vista!=="sesion"&&!confirma) avisar("Versión nueva lista. Se usa al reabrir la app",4000);
+  });
+  addEventListener("load",()=>{
+    navigator.serviceWorker.register("sw.js").then(reg=>{
+      // la app instalada puede quedar abierta días: al volver a ella, si hay señal, busca cambios
+      document.addEventListener("visibilitychange",()=>{
+        if(document.visibilityState==="visible"&&navigator.onLine!==false) reg.update().catch(()=>{});
+      });
+    }).catch(()=>{});
+  });
 }

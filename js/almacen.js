@@ -28,9 +28,10 @@ const CLAVES={
   bases:     LS+".bases",     // rutinas base ocultas (las base en sí no se tocan)
   ejercicios:LS+".ejer",      // ejercicios propios de la biblioteca
   unidad:    LS+".uni",       // kg o lb
-  tema:      LS+".tema"       // "dark" o "light" (sin elegir: oscuro)
+  tema:      LS+".tema",      // "dark" o "light" (sin elegir: oscuro)
+  respaldo:  LS+".resp"       // último Exportar: {ts, ids de las sesiones que incluyó}
 };
-const CONFIG=["curso","cortes","rutinas","bases","ejercicios","unidad","tema"];
+const CONFIG=["curso","cortes","rutinas","bases","ejercicios","unidad","tema","respaldo"];
 /* claves que además se copian al instante en localStorage: la sesión en curso
    (por si el teléfono cierra la app de golpe) y el tema (se aplica antes de pintar) */
 const ESPEJO=["curso","tema"];
@@ -277,6 +278,10 @@ function lsUnidad(u){ if(u) Almacen.escribir("unidad",u); const v=Almacen.leer("
 function lsCurso(s){ if(s!==undefined){ if(s) Almacen.escribir("curso",s); else Almacen.borrar("curso") }
   return Almacen.leer("curso",null) }
 function lsTema(t){ if(t) Almacen.escribir("tema",t); const v=Almacen.leer("tema",null); return v==="light"||v==="dark"?v:null }
+/* cuándo exportaste por última vez y qué sesiones iban en ese archivo.
+   Es configuración: no viaja en el respaldo ni se importa */
+function lsRespaldo(r){ if(r) Almacen.escribir("respaldo",r); const v=Almacen.leer("respaldo",null);
+  return v&&typeof v==="object"&&+v.ts>0?{ts:+v.ts,ids:Array.isArray(v.ids)?v.ids.map(String):[]}:null }
 function lsCortes(n){ if(n!=null) Almacen.escribir("cortes",+n||0); return +Almacen.leer("cortes",0)||0 }
 
 /* pide al navegador que no borre estos datos cuando le falte espacio */
