@@ -5,7 +5,9 @@
   --bg:#050b18; --surf:#0b1630; --surf2:#13223f; --line:#1e3156;
   --fg:#eef1f8; --muted:#8e9bb8; --accent:#d9b24f; --accent-soft:#d9b24f22; --on-accent:#050b18;
   --ok:#24417a; --ok-fg:#f2d27a; --ok-ink:#8fb0f0; --ok-soft:#24417a33;
-  --sil:#13223f; --zn:#eef1f8; --border-strong:#2c4472;
+  --border-strong:#2c4472;
+  --fig-far:#5e6d8f; --fig-eq:#8e9bb8; --fig-piso:#2f4572;
+  --map-bor:#4a6496; --map-sil:#08122a; --map-ln:#7f8fb2; --map-det:#3a5486;
   --f-disp:'Chakra Petch','Arial Narrow',sans-serif;
   --f-body:'Inter',system-ui,-apple-system,sans-serif;
   --r:6px; --r2:4px;
@@ -17,7 +19,9 @@
   --bg:#eef1f7; --surf:#ffffff; --surf2:#e4e9f3; --line:#cdd5e4;
   --fg:#0a1428; --muted:#55607a; --accent:#9a7212; --accent-soft:#9a72121a; --on-accent:#ffffff;
   --ok:#1f3f7a; --ok-fg:#ffffff; --ok-ink:#1f3f7a; --ok-soft:#1f3f7a1a;
-  --sil:#dbe1ec; --zn:#ffffff; --border-strong:#a6b1c6; color-scheme:light;
+  --border-strong:#a6b1c6;
+  --fig-far:#9aa6bf; --fig-eq:#6b7894; --fig-piso:#b9c3d6;
+  --map-bor:#7d8cab; --map-sil:#ffffff; --map-ln:#7d8cab; --map-det:#b9c3d6; color-scheme:light;
 }
 *{box-sizing:border-box}
 html,body{min-height:100%}
@@ -39,13 +43,21 @@ header{position:sticky;top:env(safe-area-inset-top,0px);z-index:15;background:va
 [hidden]{display:none!important}
 .icon-btn{background:none;border:1px solid var(--line);border-radius:var(--r2);width:44px;height:44px;display:grid;place-items:center;
   flex:none;font-size:17px;line-height:1}
-.fig{flex:none;width:46px;height:46px;color:var(--fg);opacity:.9}
+/* figuras de ejercicios, estilo Técnico (js/figuras.js): esqueleto de líneas, articulaciones marcadas, músculo en dorado */
+.fig{flex:none;width:46px;height:46px}
 .fig svg{display:block;width:100%;height:100%}
-.fig .s{stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;fill:none}
-.fig .eq{stroke:var(--accent);stroke-width:2.8;stroke-linecap:round;fill:none}
-.fig .eqf{fill:var(--accent);stroke:none}
-.fig .hd{fill:currentColor;stroke:none}
-.fig .gr{stroke:var(--muted);stroke-width:1.6;stroke-linecap:round;fill:none;opacity:.55}
+.fg .t-c,.fg .t-l,.fg .q-l,.fg .q-c,.fg .q-b{fill:none;stroke-linecap:round}
+.fg .t-c{stroke:var(--fg);stroke-width:2.6}
+.fg .t-l{stroke:var(--fig-far);stroke-width:2.2}
+.fg .t-h{fill:none;stroke:var(--fg);stroke-width:2.6}
+.fg .t-j{fill:var(--surf);stroke:var(--fg);stroke-width:1.6}
+.fg .t-m{fill:var(--accent)}
+.fg .q-l{stroke:var(--fig-piso);stroke-width:2.2}
+.fg .q-c{stroke:var(--fig-eq);stroke-width:1.6}
+.fg .q-b{stroke:var(--fig-eq);stroke-width:3.2}
+.fg .q-w{stroke:var(--fig-eq);stroke-width:4.6;stroke-linecap:round}
+.fg .q-f{fill:var(--fig-eq)}
+.fg .q-h{fill:var(--surf)}
 .cue{font-size:12.5px;color:var(--muted);padding:9px 0 2px;line-height:1.4}
 
 /* inicio */
@@ -135,10 +147,15 @@ header{position:sticky;top:env(safe-area-inset-top,0px);z-index:15;background:va
 .chip.crea{border-color:var(--accent);color:var(--accent);padding:0 13px;font-size:13px}
 .cuerpos{display:flex;gap:8px;justify-content:center;margin:2px 0 10px}
 .mapa{flex:1;min-width:0;max-width:260px;height:auto;max-height:52vh;display:block}
-.mapa .zn{fill:var(--zn);stroke:var(--border-strong);stroke-width:1.4;cursor:pointer}
+/* el borde va ancho y el relleno encima: queda solo el contorno exterior */
+.mapa .m-bor{fill:none;stroke:var(--map-bor);stroke-width:3.4}
+.mapa .m-sil{fill:var(--map-sil);stroke:var(--map-sil);stroke-width:1.2}
+.mapa .m-det{fill:none;stroke:var(--map-det);stroke-width:1;pointer-events:none}
+.mapa .zn{fill:var(--accent);fill-opacity:0;stroke:var(--map-ln);stroke-width:1.3;pointer-events:all;cursor:pointer}
 .mapa .zn:hover{stroke:var(--accent)}
-.mapa .zn[aria-pressed="true"]{fill:var(--accent);stroke:var(--accent)}
+.mapa .zn[aria-pressed="true"]{fill-opacity:1;stroke:var(--accent)}
 .mapa .zn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:no-preference){.mapa .zn{transition:fill-opacity .15s}}
 .prev-cab{display:flex;gap:5px;align-items:center;padding:9px 0 1px;font-size:11px;text-transform:uppercase;
   letter-spacing:.09em;color:var(--muted);font-weight:600}
 .prev-cab i{font-style:normal;width:13px;flex:none}
