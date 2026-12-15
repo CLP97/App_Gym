@@ -11,10 +11,11 @@
   --f-disp:'Chakra Petch','Arial Narrow',sans-serif;
   --f-body:'Inter',system-ui,-apple-system,sans-serif;
   --r:6px; --r2:4px;
-  --pw:40px;            /* ancho de cada botón «Antes»: 44 px desde 390 px de pantalla */
+  --pw:40px;            /* ancho de cada botón «Antes» (reps, seg, m): 44 px desde 390 px de pantalla */
+  --pwp:48px;           /* «Antes» del peso: más ancho, cabe 999.5 y abajo «102.5 kg» */
   color-scheme:dark;
 }
-@media (min-width:390px){:root{--pw:44px}}
+@media (min-width:390px){:root{--pw:44px;--pwp:50px}}
 :root[data-theme="light"]{
   --bg:#eef1f7; --surf:#ffffff; --surf2:#e4e9f3; --line:#cdd5e4;
   --fg:#0a1428; --muted:#55607a; --accent:#9a7212; --accent-soft:#9a72121a; --on-accent:#ffffff;
@@ -24,6 +25,8 @@
   --map-bor:#7d8cab; --map-sil:#ffffff; --map-ln:#7d8cab; --map-det:#b9c3d6; color-scheme:light;
 }
 *{box-sizing:border-box}
+/* que el teléfono no agrande el texto por su cuenta: los anchos de los campos cuentan con estos tamaños */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 html,body{min-height:100%}
 body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.45;
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
@@ -102,6 +105,8 @@ header{position:sticky;top:env(safe-area-inset-top,0px);z-index:15;background:va
 .ahora{display:flex;gap:5px;flex:1;min-width:0}
 .prev{width:var(--pw);height:46px;padding:0;border-radius:var(--r2);border:1px dashed var(--line);
   background:none;color:var(--accent);font-family:var(--f-disp);font-size:17px;line-height:1;display:grid;place-items:center}
+.prev.f-peso{width:var(--pwp)}
+.prev.largo{font-size:15px}   /* 999.5 y 102.5 en «Antes» */
 .prev:disabled{color:var(--muted);opacity:.35}
 .prev{grid-template-rows:auto auto;align-content:center;gap:2px}
 .prev small{font-family:var(--f-body);font-size:11px;line-height:1;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;white-space:nowrap}
@@ -162,9 +167,11 @@ header{position:sticky;top:env(safe-area-inset-top,0px);z-index:15;background:va
 .prev-cab b{flex:none;text-align:center;font-weight:600}
 .prev-cab span{flex:1;min-width:0;display:flex;gap:5px}
 .prev-cab span em{flex:1;min-width:0;font-style:normal;text-align:center}
+/* el peso lleva decimales y hasta tres cifras (999.5): su campo es más ancho que el de reps, seg o m */
 .campo{flex:1;min-width:0;position:relative;height:46px}
+.campo.f-peso,.prev-cab span em.f-peso{flex:1.5}
 .campo input{display:block;width:100%;height:46px;background:var(--surf2);border:1px solid var(--line);border-radius:var(--r2);
-  color:var(--fg);font-family:var(--f-disp);font-size:19px;padding:0 3px;text-align:center;-moz-appearance:textfield}
+  color:var(--fg);font-family:var(--f-disp);font-size:18px;padding:0 2px;text-align:center;-moz-appearance:textfield}
 /* la unidad va en la cabecera de la columna; dentro del campo solo si esa serie usa otra:
    entonces va chica bajo el número */
 .campo.otra input{padding-bottom:13px}
@@ -201,7 +208,8 @@ header{position:sticky;top:env(safe-area-inset-top,0px);z-index:15;background:va
 .barra-in>.btn{white-space:nowrap;min-height:50px}
 /* pantallas angostas (360 px): un poco menos de aire para que los campos y Terminar quepan sin cortar */
 @media (max-width:379px){
-  .ej-cuerpo{padding-inline:8px}
+  body,.barra{padding-left:max(10px,env(safe-area-inset-left,0px));padding-right:max(10px,env(safe-area-inset-right,0px))}
+  .ej-cuerpo{padding-inline:6px}
   .serie,.ahora,.prev-cab,.prev-cab span{gap:4px}
   .campo input{font-size:17px}
   .barra-in>.btn{font-size:18px;padding-inline:12px}
