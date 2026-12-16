@@ -143,7 +143,7 @@ let exportando=false, importando=false;
 let versionNueva=false, versionApp="";   // ver «versión nueva» al final
 let vista="inicio", sesion=null, historial=[], unidad="kg", detalle=null, claveVista=null, busqueda="", reordenar=false, rutinasPropias=[], panelRut=false, filtroSector="", modoEdicion=false, basesOcultas=[],
   misEjercicios=[], nuevoEj=null, editFig=null, gruposRut=[], zonasSel=new Set(),
-  finArmado=false;
+  finArmado=false, elegirSel=null, elegida=null;
 
 /* ---------- confirmaciones ----------
    Todo lo que borra o descarta pide confirmar en una franja en la barra de abajo,
@@ -407,6 +407,12 @@ function render(){
         bin=document.getElementById("barra-in"), tit=document.getElementById("htit"),
         sub=document.getElementById("hsub"), atras=document.getElementById("atras");
   atras.hidden = vista==="inicio";
+  /* Exportar vive solo en el Historial, discreto arriba a la derecha */
+  const bExp=document.getElementById("exportar");
+  bExp.hidden=vista!=="historial"||!historial.length;
+  bExp.disabled=exportando;
+  bExp.lastChild.textContent=exportando?"Preparando…":"Exportar";
+  document.getElementById("tema").hidden=vista==="historial";      // en Historial el espacio es para Exportar y Editar
   /* el botón de la cabecera dice con palabras lo que hace en cada pantalla */
   const bRut=document.getElementById("verRutinas");
   const rutSes=vista==="sesion"&&sesion&&!sesion.editando&&!reordenar?rutinaDeSesion():null;
@@ -422,6 +428,7 @@ function render(){
     :vista==="rutinas"?"Editar: borrar rutinas"
     :"Editar: borrar ejercicios tuyos");
   if(vista!=="sesion") finArmado=false;
+  if(vista!=="inicio") recoPos=0;                // al volver a Inicio parte en la recomendada
   /* una sesión que se está armando no se entrena sin pasar por «Entrenar»: si llegara
      a la pantalla de entrenamiento, nada de lo anotado se guardaría */
   if(vista==="sesion"&&sesion&&sesion.armando) vista="zonas";
@@ -431,7 +438,8 @@ function render(){
   barra.hidden = true; bin.innerHTML="";
 
   const y=window.scrollY;
-  if(vista==="inicio"){ tit.textContent="Pesas Enduro"; sub.textContent="Registro de gimnasio"; vInicio(app) }
+  if(vista==="inicio"){ tit.textContent="Pesas Enduro"; sub.textContent=subInicio(); vInicio(app) }
+  else if(vista==="elegir"){ tit.textContent="Elegir rutina"; sub.textContent="Por sectores pendientes"; vElegir(app,bin); barra.hidden=false }
   else if(vista==="sesion"){ tit.textContent=sesion.nombre;
     sub.textContent=reordenar?"Cambiando el orden":(sesion.sub||fechaLarga(sesion.fecha)); vSesion(app,bin); barra.hidden=false }
   else if(vista==="historial"){ tit.textContent="Historial";
@@ -447,6 +455,7 @@ function render(){
     sub.textContent=zonasSel.size?[...zonasSel].join(", "):"Elige qué vas a trabajar"; vZonas(app,bin); barra.hidden=false }
   if(confirma){ pintarConfirma(bin); barra.hidden=false }
   document.body.classList.toggle("con-conf",!!confirma);
+  document.body.classList.toggle("en-inicio",vista==="inicio");
   const clave=vista+(sesion?sesion.id:"")+(detalle?detalle.id:"");
   if(clave!==claveVista){ claveVista=clave; window.scrollTo(0,0) } else window.scrollTo(0,y);
   if(focoId){const n=document.getElementById(focoId);
@@ -512,66 +521,191 @@ function ultimoUso(){
   return m;
 }
 let usoRut=new Map();
-function tarjetaRutina(r,grande){
-  const u=usoRut.get(r.clave);
-  return `<button class="pick-card${r.base&&!grande?" alt":""}" data-ir="${esc(r.clave)}">
-    <h2 style="font-size:${grande?20:r.base?18:21}px">${esc(r.nombre)}</h2>
-    <p>${pl(r.ejercicios.length,"ejercicio","ejercicios")}${u?" · última "+fechaCorta(u.fecha):r.base?" · "+esc(r.sub):""}</p></button>`;
+/* ---------- plan de la semana (js/plan.js): qué te conviene hoy ----------
+   Objetivo fijo: las series de Sesión 1 + Sesión 2 por sector (55). Solo lee el historial. */
+const DIAS=["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];
+const MESES=["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
+const SESIONES_SEMANA=2;
+const CORTA_DE={s1:"s1c",s2:"s2c"};
+function objetivoSemana(){
+  const o={};
+  ["s1","s2"].forEach(k=>{const s=PLAN.sectoresRutina(RUTINAS[k].ejercicios,sectorDe);
+    for(const n in s) o[n]=(o[n]||0)+s[n]});
+  return o;
 }
-function vInicio(app){
-  const u=historial[0];
-  /* arriba, las dos rutinas que usaste último (la más reciente primero): si alternas
-     Sesión 1 y 2, la que toca hoy está a la vista. Abajo, tus rutinas por zona y
-     las cuatro base juntas, en su orden */
+function datosPlan(){
+  const ahora=Date.now(), obj=objetivoSemana(), h=PLAN.hecho(historial,sectorDe,ahora);
   usoRut=ultimoUso();
-  const todas=todasLasRutinas(), propias=todas.filter(r=>!r.base), bases=todas.filter(r=>r.base);
-  const recientes=todas.filter(r=>usoRut.has(r.clave)&&r.ejercicios.length)
-    .sort((a,b)=>usoRut.get(b.clave).ts-usoRut.get(a.clave).ts).slice(0,2);
+  const rutinas=todasLasRutinas().filter(r=>r.ejercicios.length).map(r=>({...r,
+    s:PLAN.sectoresRutina(r.ejercicios,sectorDe),uso:(usoRut.get(r.clave)||{}).ts||0}));
+  return {ahora,obj,...h,pend:PLAN.pendientes(obj,h.semana,SECTORES),recientes:PLAN.recientesDe(h.ultimo,ahora),rutinas};
+}
+/* «Sesión 2 · Inferior + Pull»: las base largas llevan su descripción */
+const nombreLargo=r=>r.base&&CORTA_DE[r.clave]?r.nombre+" · "+r.sub:r.nombre;
+/* «hoy», «ayer» o «jue 10 dic» */
+function cuandoFue(t,may){
+  const d=Math.round((inicioDia(Date.now())-inicioDia(t))/864e5);
+  const x=d<=0?"hoy":d===1?"ayer":DIAS[new Date(t).getDay()].slice(0,3)+" "+new Date(t).getDate()+" "+MESES[new Date(t).getMonth()];
+  return may?x[0].toUpperCase()+x.slice(1):x;
+}
+function subInicio(){
+  const d=new Date(), h=PLAN.hecho(historial,sectorDe,Date.now());
+  return DIAS[d.getDay()][0].toUpperCase()+DIAS[d.getDay()].slice(1)+" "+d.getDate()+" "+MESES[d.getMonth()]
+    +" · semana: "+h.sesiones+" de "+SESIONES_SEMANA+" sesiones";
+}
+/* mini mapa de una rutina: 4 o más series lleno, menos a medias */
+function nivelesDe(s){const n={}; for(const m in s) n[m]=s[m]>=4?2:1; return n}
+function miniMapas(s){
+  const n=nivelesDe(s);
+  return ["frente","espalda"].map(v=>FIGURAS.mini(v,n,"Músculos de "+v+": "+(listaY(FIGURAS.zonas(v).filter(z=>n[z]))||"ninguno"))).join("");
+}
+/* duración aproximada: series × (descanso + 45 s) + medio minuto por ejercicio, a 5 min */
+function minutosDe(ejs){
+  const t=ejs.reduce((a,e)=>a+SERIES(e.o)*(descansoDe(e)+45)+30,0);
+  return Math.max(5,Math.round(t/300)*5);
+}
+const objCorto=e=>objetivoDe(e).replace(/ c\/pierna/," c/p").replace(/ c\/lado/," c/l");
+const seriesHechas=s=>(s.ejercicios||[]).reduce((a,e)=>a+(e.sets||[]).filter(hechoSet).length,0);
+/* la que te conviene hoy: la que cubre más series pendientes (las cortas van en «Corta 40 min») */
+/* y las siguientes en el mismo orden: las que cubren pendientes y después el resto (la más antigua primero) */
+function recomendadas(p){
+  const largas=p.rutinas.filter(r=>!(r.clave==="s1c"&&p.rutinas.some(x=>x.clave==="s1"))&&!(r.clave==="s2c"&&p.rutinas.some(x=>x.clave==="s2")));
+  const rk=PLAN.ranking(largas,p.pend,p.obj,p.semana,p.recientes);
+  const resto=PLAN.ranking(largas,[],p.obj,p.semana,p.recientes).filter(x=>!rk.some(y=>y.r.clave===x.r.clave)).map(x=>({...x,cubre:0}));
+  return rk.concat(resto);
+}
+const recomendada=p=>(recomendadas(p)[0]||{}).r||null;
+let recoPos=0;                       // a qué tarjeta deslizaste: sobrevive a un redibujo de Inicio
+const RECO_MAX=5;                    // la recomendada y 4 más, en círculo
+
+const ICONO={
+  historial:`<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>`,
+  progreso:`<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M3 20h18M6 16l4-5 3 3 5-7"/></svg>`,
+  biblioteca:`<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M6 6v12M18 6v12M3 9v6M21 9v6M6 12h12"/></svg>`,
+  persona:`<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><circle cx="12" cy="5" r="2.5"/><path d="M12 8v7M7 11h10M12 15l-3 6M12 15l3 6"/></svg>`
+};
+
+function vInicio(app){
+  /* una sola pantalla, sin scroll: la rutina que te conviene, otra opción, las últimas y los accesos */
+  const p=datosPlan(), opciones=recomendadas(p).slice(0,RECO_MAX);
   const c=leerCurso();
-  const hechasC=c?c.ejercicios.reduce((a,e)=>a+(e.sets||[]).filter(hechoSet).length,0):0;
+  const hechasC=c?seriesHechas(c):0;
   const rp=c?null:estadoRespaldo();
+  /* últimas dos rutinas entrenadas (la más reciente primero), con las series de esa vez */
+  const ultSes=new Map();
+  historial.forEach(x=>{const k=x&&x.rutina; if(!k||k==="libre") return;
+    const t=x.ts||Date.parse(x.fecha)||0, a=ultSes.get(k); if(!a||t>a.t) ultSes.set(k,{t,s:x})});
+  const ultimas=todasLasRutinas().filter(x=>ultSes.has(x.clave)&&x.ejercicios.length)
+    .sort((a,b)=>ultSes.get(b.clave).t-ultSes.get(a.clave).t).slice(0,2);
   app.innerHTML=`
     ${versionNueva?`<div class="nueva" role="status"><span>Versión nueva lista. Se usa al reabrir la app.</span>
       <button id="reabrir" class="mini acc">Reabrir ahora</button></div>`:""}
-    ${rp&&rp.toca?`<div class="sec-lbl">Respaldo</div>${botonRespaldo(rp)}`:""}
-    ${c?`<div class="sec-lbl">Sesión sin terminar</div>
-      <div class="pick"><button class="pick-card" id="retomar">
-        <h2 style="font-size:21px">Continuar ${esc(c.nombre)}</h2>
-        <p>${hechasC} serie${hechasC===1?"":"s"} marcada${hechasC===1?"":"s"} · ${c.fecha===hoyISO()?"hoy":fechaLarga(c.fecha)}${
-          c.cortes?" · se cerró sola "+c.cortes+(c.cortes===1?" vez":" veces"):""}</p></button></div>
-      <p class="aviso" style="margin:16px 0 0"><button id="descartarCurso" class="descartar${armado("desc")?" peligro":""}"
-        aria-label="Descartar la sesión sin terminar">Descartar</button></p>`:""}
-    <div class="pick" style="margin-top:14px">
-      <button class="pick-card" id="crearRutina" style="padding:15px"><h2 style="font-size:20px">+ Crear rutina</h2>
-        <p>Elige por zona del cuerpo. Después la guardas o entrenas directo</p></button>
+    ${c?`<div class="curso">
+      <button class="curso-go" id="retomar"><b>Continuar ${esc(c.nombre)}</b>
+        <em>${pl(hechasC,"serie marcada","series marcadas")} · ${c.fecha===hoyISO()?"hoy":fechaLarga(c.fecha)}${
+          c.cortes?" · se cerró sola "+c.cortes+(c.cortes===1?" vez":" veces"):""}</em></button>
+      <button id="descartarCurso" class="descartar${armado("desc")?" peligro":""}" aria-label="Descartar la sesión sin terminar">Descartar</button></div>`:""}
+    ${opciones.length?`<div class="reco-car" id="recoCar" role="group" aria-roledescription="carrusel" aria-label="Rutinas: desliza para ver otras">
+      ${opciones.map((x,i)=>tarjetaReco(x,i,opciones.length,p,!!c)).join("")}
+      </div>`
+    :`<div class="vacio" style="margin-top:14px"><strong>Sin rutinas</strong>Crea una en Rutinas o restaura las rutinas base.</div>`}
+    <button class="ir-elegir" id="irElegir">${ICONO.persona}<span>Elegir otra rutina o sectores</span><i aria-hidden="true">›</i></button>
+    ${ultimas.length?`<h3 class="lbl-ini">Últimas rutinas</h3>
+      <div class="ultimas">${ultimas.map(x=>{const u=ultSes.get(x.clave);
+        return `<button class="ult" data-ir="${esc(x.clave)}"><b>${esc(x.nombre)}${x.base&&CORTA_DE[x.clave]?`<br><span>${esc(x.sub)}</span>`:""}</b>
+          <em>${cuandoFue(u.t,true)} · ${pl(seriesHechas(u.s),"serie","series")}</em></button>`}).join("")}</div>`:""}
+    <div class="accesos">
+      <button data-ir="historial">${ICONO.historial}Historial</button>
+      <button data-ir="progreso">${ICONO.progreso}Progresión</button>
+      <button data-ir="biblioteca">${ICONO.biblioteca}Biblioteca</button>
     </div>
-    ${recientes.length?`<div class="sec-lbl">Recientes</div>
-      <div class="pick" style="grid-template-columns:${recientes.length>1?"1fr 1fr":"1fr"};margin-top:0">${recientes.map(r=>tarjetaRutina(r,true)).join("")}</div>`:""}
-    ${porZona(propias).map(g=>`<div class="sec-lbl">${g.zona==="Sin ejercicios"?"Sin ejercicios":"Mis rutinas · "+esc(g.zona)}</div>
-      <div class="pick">${g.items.map(r=>tarjetaRutina(r)).join("")}</div>`).join("")}
-    ${bases.length?`<div class="sec-lbl">Rutinas base</div>
-      <div class="pick" style="grid-template-columns:1fr 1fr">${bases.map(r=>tarjetaRutina(r)).join("")}</div>`:""}
-    <div class="sec-lbl">Registro</div>
-    ${historial.length?`
-      <div class="pick" style="grid-template-columns:1fr 1fr">
-        <button class="pick-card alt" data-ir="historial" style="padding:13px 14px"><h2 style="font-size:18px">Historial</h2><p>${pl(historial.length,"sesión","sesiones")} · última ${fechaCorta(u.fecha)}</p></button>
-        <button class="pick-card alt" data-ir="progreso" style="padding:13px 14px"><h2 style="font-size:18px">Progresión</h2><p>Peso, reps y segundos</p></button>
+    ${rp&&rp.toca?`<button class="resp-link" data-ir="historial">${esc(textoRespaldo(rp))} · respaldar en Historial ›</button>`:""}
+    <p class="pie">${versionApp?"Versión "+esc(versionApp)+" · ":""}datos solo en este teléfono</p>`;
+  montarCarrusel();
+}
+
+/* una tarjeta del carrusel de Inicio: la primera es la recomendada; deslizando a la izquierda, las otras */
+function tarjetaReco(x,i,total,p,compacta){
+  const r=x.r, ejs=r.ejercicios, verEjs=ejs.length>8?ejs.slice(0,7):ejs;
+  const corta=CORTA_DE[r.clave]&&RUTINAS[CORTA_DE[r.clave]]&&!basesOcultas.includes(CORTA_DE[r.clave])?CORTA_DE[r.clave]:null;
+  const k=i===0?(p.pend.length?"Te conviene hoy":"Semana cumplida · si vas igual")
+    :x.cubre?"Otra opción · cubre "+pl(x.cubre,"serie pendiente","series pendientes"):"Otra opción";
+  return `<section class="reco${i?" otra":""}" aria-label="${esc(k)}: ${esc(r.nombre)}">
+      <p class="reco-k">${esc(k)}</p>
+      ${total>1?`<button class="reco-sig" data-reco="${i+1}" aria-label="Siguiente rutina">${i+1}/${total} ›</button>`:""}
+      <div class="reco-top">
+        <h2>${esc(r.nombre)}${r.base&&r.sub?`<br>${esc(r.sub)}`:""}</h2>
+        <div class="reco-map">${miniMapas(r.s)}</div>
       </div>
-      `
-    :`<div class="vacio"><strong>Sin sesiones todavía</strong>
-        Elige una rutina arriba y marca cada serie con ✓.<br>Desde la segunda vez vas a ver aquí qué peso usaste la anterior.</div>
-      ${botonImportar()}`}
-    <div class="pick" style="grid-template-columns:1fr;margin-top:8px">
-      <button class="pick-card alt" data-ir="biblioteca" style="padding:13px 14px">
-        <h2 style="font-size:18px">Biblioteca</h2>
-        <p>${cuentaBiblioteca()} ejercicios por sector, con su tip y tu último peso</p></button>
-    </div>
-    <p class="aviso">Unidad por defecto: <button id="uni" class="mini acc">${unidad}</button><br>
-    Cada serie se puede cambiar por separado. Esta es la unidad de las series nuevas y la que usa la progresión.</p>
-    ${cortesTotal()?`<p class="aviso" style="margin-top:10px">La app se cerró sola <b style="color:var(--accent)">${cortesTotal()}</b> ${
-      cortesTotal()===1?"vez":"veces"} a mitad de una sesión.
-      <button id="resetCortes" class="mini" style="margin-left:6px">Reiniciar</button></p>`:""}
-    ${versionApp?`<p class="aviso" style="margin-top:10px">Versión ${esc(versionApp)}</p>`:""}`;
+      <div class="reco-ls">
+        <p>${pl(ejs.length,"ejercicio","ejercicios")} · unos ${minutosDe(ejs)} min</p>
+        ${compacta?"":`<ol>${verEjs.map(e=>`<li><span>${esc(e.n)}</span><b>${esc(objCorto(e))}</b></li>`).join("")}${
+          ejs.length>verEjs.length?`<li><span>y ${ejs.length-verEjs.length} más</span></li>`:""}</ol>`}
+      </div>
+      <div class="reco-btns">
+        <button class="reco-go" data-ir="${esc(r.clave)}">Entrenar</button>
+        ${corta?`<button class="reco-corta" data-ir="${corta}" aria-label="Versión corta, 40 minutos">Corta<br>40 min</button>`:""}
+      </div></section>`;
+}
+/* carrusel por páginas: el dedo arrastra la tarjeta y al soltar pasa a la siguiente o a la
+   anterior, siempre una página entera y centrada. Un toque corto no mueve nada. */
+const pasoReco=car=>car.clientWidth+10;          // ancho de la tarjeta + el espacio entre tarjetas
+function montarCarrusel(){
+  const car=document.getElementById("recoCar"); if(!car) return;
+  recoPos=Math.min(recoPos,car.children.length-1);
+  car.scrollLeft=recoPos*pasoReco(car);
+  let x0=0,y0=0,base=0,eje="";
+  car.addEventListener("touchstart",ev=>{ if(ev.touches.length!==1) return;
+    x0=ev.touches[0].clientX; y0=ev.touches[0].clientY; base=recoPos*pasoReco(car); eje="" },{passive:true});
+  car.addEventListener("touchmove",ev=>{ if(ev.touches.length!==1) return;
+    const dx=ev.touches[0].clientX-x0, dy=ev.touches[0].clientY-y0;
+    if(!eje&&(Math.abs(dx)>8||Math.abs(dy)>8)) eje=Math.abs(dx)>Math.abs(dy)?"x":"y";
+    if(eje==="x") car.scrollLeft=base-dx;
+  },{passive:true});
+  car.addEventListener("touchend",ev=>{ if(eje!=="x") return;
+    const dx=ev.changedTouches[0].clientX-x0;
+    irReco(recoPos+(dx<-40?1:dx>40?-1:0)); eje="" },{passive:true});
+  car.addEventListener("touchcancel",()=>{ if(eje==="x") irReco(recoPos); eje="" },{passive:true});
+}
+function irReco(i){
+  const car=document.getElementById("recoCar"); if(!car) return;
+  const n=car.children.length, j=((i%n)+n)%n;          // circular: después de la última vuelve a la primera
+  recoPos=j;
+  const quieto=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if(j!==i&&!quieto){                                    // al dar la vuelta, cambio rápido en vez de recorrerlas todas
+    car.classList.add("vuelta");
+    setTimeout(()=>{ car.scrollLeft=j*pasoReco(car); car.classList.remove("vuelta") },140);
+    return }
+  car.scrollTo({left:j*pasoReco(car),behavior:quieto||j!==i?"auto":"smooth"});
+}
+
+/* ---------- elegir rutina: por sectores, con mini mapa ---------- */
+const listaY=a=>a.length>1?a.slice(0,-1).join(", ")+" y "+a[a.length-1]:a[0]||"";
+function vElegir(app,bin){
+  const p=datosPlan();
+  if(!elegirSel) elegirSel=p.pend.slice();
+  const sel=SECTORES.filter(n=>elegirSel.includes(n));
+  const rk=PLAN.ranking(p.rutinas,sel,p.obj,p.semana,p.recientes);
+  if(!rk.some(x=>x.r.clave===elegida)) elegida=rk[0]?rk[0].r.clave:null;
+  const hoy=inicioDia(Date.now());
+  const cuando=n=>{const d=Math.round((hoy-inicioDia(p.ultimo[n]))/864e5); return d<=0?"hoy":d===1?"ayer":"hace "+d+" días"};
+  app.innerHTML=`<p class="ayuda-el">${sel.length?"Ordenadas por lo que cubren de: "+esc(sel.join(", ")):"Sin sectores marcados: todas las rutinas"}</p>
+    <div class="chips-x" role="group" aria-label="Sectores">${SECTORES.map(n=>`<button class="chip${sel.includes(n)?" on":""}" aria-pressed="${sel.includes(n)}" data-chip="${esc(n)}">${esc(n)}${
+      p.pend.includes(n)?`<span class="falta">${p.obj[n]-(p.semana[n]||0)}</span>`:""}</button>`).join("")}</div>
+    <div class="rut-ops" role="radiogroup" aria-label="Rutinas">${rk.map((x,i)=>{const r=x.r, on=r.clave===elegida, u=usoRut.get(r.clave);
+      const rec=x.rec.length?x.rec:[];
+      return `<button class="rut-op${on?" on":""}" role="radio" aria-checked="${on}" data-elegir="${esc(r.clave)}">
+        <span class="rut-maps">${FIGURAS.mini("frente",nivelesDe(r.s))}${FIGURAS.mini("espalda",nivelesDe(r.s))}</span>
+        <span class="rut-txt">
+          <span class="rut-n"><b>${esc(nombreLargo(r))}</b>${i===0&&sel.length?`<span class="mejor">Mejor</span>`:""}</span>
+          <span class="rut-det">${sel.length?"Cubre "+pl(x.cubre,"serie","series")+" de lo marcado · ":""}${u?"última "+cuandoFue(u.ts):"nunca hecha"}</span>
+          <span class="rut-sec">${esc(Object.keys(r.s).sort((a,b)=>r.s[b]-r.s[a]).join(" · "))}</span>
+          ${rec.length?`<span class="rut-av">${esc(listaY(rec))}: ${rec.length>1?"los":"lo"} entrenaste ${cuando(rec.reduce((a,n)=>p.ultimo[n]>p.ultimo[a]?n:a))}</span>`:""}
+        </span></button>`}).join("")}
+      ${rk.length?"":`<p class="aviso" style="text-align:left">Ninguna rutina trabaja esos sectores. Prueba con sesión libre.</p>`}</div>`;
+  const cur=rk.find(x=>x.r.clave===elegida);
+  bin.innerHTML=`<button class="btn ghost libre-con" id="elegirLibre">Sesión libre${sel.length?" con estos":""}</button>
+    <button class="btn btn-el" ${cur?`data-ir="${esc(cur.r.clave)}"`:"disabled"}>${cur?"Entrenar · "+esc(cur.r.nombre.replace(/^Sesión (\d)/,"S$1")):"Entrenar"}</button>`;
 }
 
 function vSesion(app,bin){
@@ -787,22 +921,6 @@ function textoRespaldo(e){
     :"Último respaldo "+(e.dias===0?"hoy":e.dias===1?"ayer":"hace "+e.dias+" días");
   return cuando+(e.pend?" · "+pl(e.pend,"sesión sin respaldar","sesiones sin respaldar"):e.r?" · todo respaldado":"");
 }
-function botonRespaldo(e){
-  return `<button class="exportar" id="exportar" ${exportando?"disabled":""}>
-    <span class="ico" aria-hidden="true">⤓</span>
-    <span style="flex:1;min-width:0"><b>${exportando?"Preparando…":"Respaldar ahora"}</b>
-      <em>${esc(textoRespaldo(e))}</em></span>
-  </button>`;
-}
-function botonExportar(){
-  const n=historial.length, e=estadoRespaldo();
-  return `<p class="ult-resp${e.toca?" toca":""}">${esc(textoRespaldo(e))}</p>
-  <button class="exportar" id="exportar" ${exportando?"disabled":""} style="margin-top:6px">
-    <span class="ico" aria-hidden="true">⤓</span>
-    <span style="flex:1;min-width:0"><b>${exportando?"Preparando…":"Exportar"}</b>
-      <em>Respaldo JSON: ${n} sesi${n===1?"ón":"ones"}, ${rutinasPropias.length} rutina${rutinasPropias.length===1?"":"s"} y ${misEjercicios.length} ejercicio${misEjercicios.length===1?"":"s"} tuyos</em></span>
-  </button>`+botonImportar();
-}
 function botonImportar(){
   return `<button class="exportar importar" id="importar" ${importando?"disabled":""}>
     <span class="ico" aria-hidden="true">⤒</span>
@@ -811,8 +929,12 @@ function botonImportar(){
   </button>`;
 }
 function vHistorial(app){
-  if(!historial.length){app.innerHTML=botonExportar()+`<div style="height:10px"></div><div class="vacio"><strong>Nada registrado</strong>Las sesiones que termines aparecen aquí.</div>`;return}
-  app.innerHTML=botonExportar()+`<div class="sec-lbl">Sesiones${modoEdicion?" · toca Borrar para eliminar":""}</div>`+historial.map(s=>{
+  if(!historial.length){app.innerHTML=`<div style="height:14px"></div><div class="vacio"><strong>Nada registrado</strong>Las sesiones que termines aparecen aquí.
+    Si tienes un respaldo, impórtalo.</div>`+botonImportar()+pieHistorial();return}
+  const e=estadoRespaldo();
+  app.innerHTML=`<p class="ult-resp${e.toca?" toca":""}">${pl(historial.length,"sesión","sesiones")} · ${esc(textoRespaldo(e)).replace(/^Ú/,"ú").replace(/^Aún/,"aún")}${
+      e.toca?` · <b>toca Exportar arriba</b>`:""}</p>
+    <div class="sec-lbl">Sesiones${modoEdicion?" · toca Borrar para eliminar":""}</div>`+historial.map(s=>{
     const n=(s.ejercicios||[]).reduce((a,e)=>a+(e.sets||[]).filter(hechoSet).length,0);
     const top=(s.ejercicios||[]).filter(e=>(e.sets||[]).some(hechoSet)).map(e=>e.n).slice(0,3).join(" · ");
     const arm=armado("ses:"+s.id);
@@ -823,7 +945,12 @@ function vHistorial(app){
       ${modoEdicion?`<button class="hist-x${arm?" peligro":""}" data-borrarses="${esc(s.id)}"
         aria-label="Borrar la sesión ${esc(s.nombre)} del ${fechaCorta(s.fecha)}">Borrar</button>`:""}
     </div>`;
-  }).join("");
+  }).join("")+`<p class="aviso"><button class="link-btn" id="importar" ${importando?"disabled":""}>${importando?"Importando…":"Importar un respaldo"}</button></p>`+pieHistorial();
+}
+function pieHistorial(){
+  return cortesTotal()?`<p class="aviso" style="margin-top:10px">La app se cerró sola <b style="color:var(--accent)">${cortesTotal()}</b> ${
+      cortesTotal()===1?"vez":"veces"} a mitad de una sesión.
+      <button id="resetCortes" class="mini" style="margin-left:6px">Reiniciar</button></p>`:"";
 }
 
 function vDetalle(app){
@@ -882,9 +1009,12 @@ function datosProgreso(){
     return {n,k,pts:ses.filter(p=>p[k]!=null).map(p=>({f:p.f,v:+p[k].toFixed(1)}))};
   }).sort((a,b)=>b.pts.length-a.pts.length);
 }
+/* la unidad por defecto: la de las series nuevas y la que usa la progresión */
+const uniDefecto=()=>`<p class="aviso" style="margin:14px 0 0">Unidad por defecto: <button id="uni" class="mini acc">${unidad}</button><br>
+    La usan las series nuevas y esta progresión. Cada serie se puede cambiar por separado.</p>`;
 function vProgreso(app){
   const items=datosProgreso();
-  if(!items.length){app.innerHTML=`<div style="height:18px"></div><div class="vacio"><strong>Aún no hay progresión</strong>
+  if(!items.length){app.innerHTML=uniDefecto()+`<div style="height:18px"></div><div class="vacio"><strong>Aún no hay progresión</strong>
     Necesitas al menos una sesión terminada con series marcadas. Con dos ya se dibuja la curva.</div>`;return}
   const tarjeta=({n,k,pts})=>{
     const u=MEDIDAS[k].u(), vals=pts.map(p=>p.v), ini=vals[0], fin=vals[vals.length-1], dif=fin-ini;
@@ -896,7 +1026,7 @@ function vProgreso(app){
       ${pts.length>1?linea(vals,u):""}</div>`;
   };
   const conPeso=items.filter(x=>x.k==="peso"), sinPeso=items.filter(x=>x.k!=="peso");
-  app.innerHTML=(conPeso.length?`<div class="sec-lbl">Peso máximo por sesión · todo en ${unidad}</div>`+conPeso.map(tarjeta).join(""):"")
+  app.innerHTML=uniDefecto()+(conPeso.length?`<div class="sec-lbl">Peso máximo por sesión · todo en ${unidad}</div>`+conPeso.map(tarjeta).join(""):"")
     +(sinPeso.length?`<div class="sec-lbl">Sin peso · máximo de reps o segundos</div>`+sinPeso.map(tarjeta).join(""):"");
 }
 
@@ -1227,9 +1357,9 @@ function irAtras(){
   if(!puedeVolver()) return false;
   if(confirma){ const c=confirma; confirma=null; render(); if(c.alNo) c.alNo(); return true}   // atrás = Cancelar
   if(reordenar){reordenar=false;render();return true}
-  if(vista==="rutinas"){vista="inicio";render();return true}
+  if(vista==="rutinas"||vista==="elegir"){vista="inicio";render();return true}
   if(vista==="zonas"){ if(panelRut){panelRut=false;render();return true}
-    const v=sesion&&sesion.desdeRutinas?"rutinas":"inicio"; sesion=null; vista=v; render(); return true}
+    const v=sesion&&sesion.desdeRutinas?"rutinas":sesion&&sesion.desdeElegir?"elegir":"inicio"; sesion=null; vista=v; render(); return true}
   if(vista==="detalle"){vista="historial";render();return true}
   if(vista==="biblioteca"){
     if(!sesion) vista="inicio";                                // abierta solo para consultarla
@@ -1284,7 +1414,7 @@ document.addEventListener("pointerdown",ev=>{
 
 document.addEventListener("click",ev=>{
   if(!ev.target||!ev.target.closest) return;
-  const t=ev.target.closest("[data-ir],[data-abrir],[data-ok],[data-ver],[data-usar],[data-uniej],[data-unihist],[data-copia],[data-borrarses],[data-saca],[data-mas],[data-menos],[data-add],[data-quita],[data-quitaSes],[data-sector],[data-nsector],[data-ntipo],[data-nfig],[data-dibujo],[data-efig],[data-borrarej],[data-borrarRut],[data-editarRut],[data-copiarRut],[data-ocultarbase],[data-crear],[data-zona],#cancelar,#terminar,#addEj,#atras,#tema,#uni,#borrar,#volverSes,#ordenar,#finOrden,#confSi,#confNo,#guardarRut,#rutOk,#guardarCambios,#actualizarRut,#verRutinas,#crearRutina,#retomar,#restaurarBases,#irSesiones,#nuevoEjercicio,#guardarEj,#cancelarEj,#descartarCurso,#resetCortes,#exportar,#importar,#reabrir,#finSin,#finMarcar,#finVolver");
+  const t=ev.target.closest("[data-ir],[data-reco],[data-chip],[data-elegir],#irElegir,#elegirLibre,[data-abrir],[data-ok],[data-ver],[data-usar],[data-uniej],[data-unihist],[data-copia],[data-borrarses],[data-saca],[data-mas],[data-menos],[data-add],[data-quita],[data-quitaSes],[data-sector],[data-nsector],[data-ntipo],[data-nfig],[data-dibujo],[data-efig],[data-borrarej],[data-borrarRut],[data-editarRut],[data-copiarRut],[data-ocultarbase],[data-crear],[data-zona],#cancelar,#terminar,#addEj,#atras,#tema,#uni,#borrar,#volverSes,#ordenar,#finOrden,#confSi,#confNo,#guardarRut,#rutOk,#guardarCambios,#actualizarRut,#verRutinas,#crearRutina,#retomar,#restaurarBases,#irSesiones,#nuevoEjercicio,#guardarEj,#cancelarEj,#descartarCurso,#resetCortes,#exportar,#importar,#reabrir,#finSin,#finMarcar,#finVolver");
   if(!t) return;
   // cualquier otro toque cancela las confirmaciones pendientes de la sesión
   if(finArmado&&!["terminar","finSin","finMarcar","finVolver"].includes(t.id)) finArmado=false;
@@ -1314,6 +1444,14 @@ function manejarClick(t){
       pausarSesion();
       abrirEditor(r.id); sesion.desdeSesion=true; render(); return}
     sesion=null; reordenar=false; vista="rutinas"; render(); return}
+  if(t.dataset.reco){ irReco(+t.dataset.reco); return}
+  if(t.id==="irElegir"){ elegirSel=null; elegida=null; sesion=null; reordenar=false; vista="elegir"; render(); return}
+  if(t.dataset.chip){const n=t.dataset.chip;
+    elegirSel=elegirSel.includes(n)?elegirSel.filter(x=>x!==n):elegirSel.concat(n); elegida=null; render(); return}
+  if(t.dataset.elegir){ elegida=t.dataset.elegir; render(); return}
+  if(t.id==="elegirLibre"){ const sel=(elegirSel||[]).slice(); abrirSesion("libre");
+    if(sesion){ sesion.desdeElegir=true; zonasSel=new Set(sel); render() }
+    return}
   if(t.id==="crearRutina"){const d=vista==="rutinas"; abrirSesion("libre");
     if(d&&sesion) sesion.desdeRutinas=true;                    // atrás vuelve a Mis rutinas
     return}
