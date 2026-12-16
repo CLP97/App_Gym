@@ -654,18 +654,31 @@ function tarjetaReco(x,i,total,p,compacta){
         ${corta?`<button class="reco-corta" data-ir="${corta}" aria-label="Versión corta, 40 minutos">Corta<br>40 min</button>`:""}
       </div></section>`;
 }
-/* el carrusel recuerda la tarjeta visible y se mueve con los botones n/N › */
+/* carrusel por páginas: el dedo arrastra la tarjeta y al soltar pasa a la siguiente o a la
+   anterior, siempre una página entera y centrada. Un toque corto no mueve nada. */
+const pasoReco=car=>car.clientWidth+10;          // ancho de la tarjeta + el espacio entre tarjetas
 function montarCarrusel(){
   const car=document.getElementById("recoCar"); if(!car) return;
-  const n=car.children.length; recoPos=Math.min(recoPos,n-1);
-  car.scrollLeft=recoPos*car.clientWidth;
-  car.addEventListener("scroll",()=>{ recoPos=Math.round(car.scrollLeft/Math.max(1,car.clientWidth)) },{passive:true});
+  recoPos=Math.min(recoPos,car.children.length-1);
+  car.scrollLeft=recoPos*pasoReco(car);
+  let x0=0,y0=0,base=0,eje="";
+  car.addEventListener("touchstart",ev=>{ if(ev.touches.length!==1) return;
+    x0=ev.touches[0].clientX; y0=ev.touches[0].clientY; base=recoPos*pasoReco(car); eje="" },{passive:true});
+  car.addEventListener("touchmove",ev=>{ if(ev.touches.length!==1) return;
+    const dx=ev.touches[0].clientX-x0, dy=ev.touches[0].clientY-y0;
+    if(!eje&&(Math.abs(dx)>8||Math.abs(dy)>8)) eje=Math.abs(dx)>Math.abs(dy)?"x":"y";
+    if(eje==="x") car.scrollLeft=base-dx;
+  },{passive:true});
+  car.addEventListener("touchend",ev=>{ if(eje!=="x") return;
+    const dx=ev.changedTouches[0].clientX-x0;
+    irReco(recoPos+(dx<-40?1:dx>40?-1:0)); eje="" },{passive:true});
+  car.addEventListener("touchcancel",()=>{ if(eje==="x") irReco(recoPos); eje="" },{passive:true});
 }
 function irReco(i){
   const car=document.getElementById("recoCar"); if(!car) return;
   i=Math.max(0,Math.min(i,car.children.length-1)); recoPos=i;
   const quieto=matchMedia("(prefers-reduced-motion: reduce)").matches;
-  car.scrollTo({left:i*car.clientWidth,behavior:quieto?"auto":"smooth"});
+  car.scrollTo({left:i*pasoReco(car),behavior:quieto?"auto":"smooth"});
 }
 
 /* ---------- elegir rutina: por sectores, con mini mapa ---------- */

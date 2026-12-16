@@ -394,10 +394,11 @@ body.en-inicio{padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
 .barra-in>.btn{overflow:hidden;text-overflow:ellipsis}
 .barra-in>.btn.btn-el{font-size:18px;letter-spacing:.02em;padding-inline:10px}
 /* carrusel de Inicio: desliza a la izquierda para ver otras rutinas; al final, «Ver todas» */
-.reco-car{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;
+/* paginado: el dedo arrastra la tarjeta y al soltar pasa una página entera (js: montarCarrusel) */
+.reco-car{display:flex;gap:10px;overflow-x:hidden;touch-action:pan-y;overscroll-behavior-x:contain;scrollbar-width:none;
   margin-top:12px;align-items:stretch}
 .reco-car::-webkit-scrollbar{display:none}
-.reco-car>.reco{flex:0 0 100%;min-width:0;margin-top:0;scroll-snap-align:start;scroll-snap-stop:always;position:relative;
+.reco-car>.reco{flex:0 0 100%;min-width:0;margin-top:0;position:relative;
   display:flex;flex-direction:column}
 .reco-car>.reco .reco-btns{margin-top:auto;padding-top:10px}
 .reco.otra{background:#c9a447}
