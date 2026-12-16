@@ -428,6 +428,7 @@ function render(){
     :vista==="rutinas"?"Editar: borrar rutinas"
     :"Editar: borrar ejercicios tuyos");
   if(vista!=="sesion") finArmado=false;
+  if(vista!=="inicio") recoPos=0;                // al volver a Inicio parte en la recomendada
   /* una sesión que se está armando no se entrena sin pasar por «Entrenar»: si llegara
      a la pantalla de entrenamiento, nada de lo anotado se guardaría */
   if(vista==="sesion"&&sesion&&sesion.armando) vista="zonas";
@@ -566,11 +567,16 @@ function minutosDe(ejs){
 const objCorto=e=>objetivoDe(e).replace(/ c\/pierna/," c/p").replace(/ c\/lado/," c/l");
 const seriesHechas=s=>(s.ejercicios||[]).reduce((a,e)=>a+(e.sets||[]).filter(hechoSet).length,0);
 /* la que te conviene hoy: la que cubre más series pendientes (las cortas van en «Corta 40 min») */
-function recomendada(p){
+/* y las siguientes en el mismo orden: las que cubren pendientes y después el resto (la más antigua primero) */
+function recomendadas(p){
   const largas=p.rutinas.filter(r=>!(r.clave==="s1c"&&p.rutinas.some(x=>x.clave==="s1"))&&!(r.clave==="s2c"&&p.rutinas.some(x=>x.clave==="s2")));
   const rk=PLAN.ranking(largas,p.pend,p.obj,p.semana,p.recientes);
-  return (rk[0]||PLAN.ranking(largas,[],p.obj,p.semana,p.recientes)[0]||{}).r||null;
+  const resto=PLAN.ranking(largas,[],p.obj,p.semana,p.recientes).filter(x=>!rk.some(y=>y.r.clave===x.r.clave)).map(x=>({...x,cubre:0}));
+  return rk.concat(resto);
 }
+const recomendada=p=>(recomendadas(p)[0]||{}).r||null;
+let recoPos=0;                       // a qué tarjeta deslizaste: sobrevive a un redibujo de Inicio
+const RECO_MAX=5;                    // la recomendada y 4 más; al final, «Ver todas»
 
 const ICONO={
   historial:`<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>`,
@@ -581,7 +587,7 @@ const ICONO={
 
 function vInicio(app){
   /* una sola pantalla, sin scroll: la rutina que te conviene, otra opción, las últimas y los accesos */
-  const p=datosPlan(), r=recomendada(p);
+  const p=datosPlan(), opciones=recomendadas(p).slice(0,RECO_MAX);
   const c=leerCurso();
   const hechasC=c?seriesHechas(c):0;
   const rp=c?null:estadoRespaldo();
@@ -591,8 +597,6 @@ function vInicio(app){
     const t=x.ts||Date.parse(x.fecha)||0, a=ultSes.get(k); if(!a||t>a.t) ultSes.set(k,{t,s:x})});
   const ultimas=todasLasRutinas().filter(x=>ultSes.has(x.clave)&&x.ejercicios.length)
     .sort((a,b)=>ultSes.get(b.clave).t-ultSes.get(a.clave).t).slice(0,2);
-  const corta=r&&CORTA_DE[r.clave]&&RUTINAS[CORTA_DE[r.clave]]&&!basesOcultas.includes(CORTA_DE[r.clave])?CORTA_DE[r.clave]:null;
-  const ejs=r?r.ejercicios:[], verEjs=ejs.length>8?ejs.slice(0,7):ejs;
   app.innerHTML=`
     ${versionNueva?`<div class="nueva" role="status"><span>Versión nueva lista. Se usa al reabrir la app.</span>
       <button id="reabrir" class="mini acc">Reabrir ahora</button></div>`:""}
@@ -601,21 +605,16 @@ function vInicio(app){
         <em>${pl(hechasC,"serie marcada","series marcadas")} · ${c.fecha===hoyISO()?"hoy":fechaLarga(c.fecha)}${
           c.cortes?" · se cerró sola "+c.cortes+(c.cortes===1?" vez":" veces"):""}</em></button>
       <button id="descartarCurso" class="descartar${armado("desc")?" peligro":""}" aria-label="Descartar la sesión sin terminar">Descartar</button></div>`:""}
-    ${r?`<section class="reco" aria-label="Te conviene hoy">
-      <p class="reco-k">${p.pend.length?"Te conviene hoy":"Semana cumplida · si vas igual"}</p>
-      <div class="reco-top">
-        <h2>${esc(r.nombre)}${r.base&&r.sub?`<br>${esc(r.sub)}`:""}</h2>
-        <div class="reco-map">${miniMapas(r.s)}</div>
-      </div>
-      <div class="reco-ls">
-        <p>${pl(ejs.length,"ejercicio","ejercicios")} · unos ${minutosDe(ejs)} min</p>
-        ${c?"":`<ol>${verEjs.map(e=>`<li><span>${esc(e.n)}</span><b>${esc(objCorto(e))}</b></li>`).join("")}${
-          ejs.length>verEjs.length?`<li><span>y ${ejs.length-verEjs.length} más</span></li>`:""}</ol>`}
-      </div>
-      <div class="reco-btns">
-        <button class="reco-go" data-ir="${esc(r.clave)}">Entrenar</button>
-        ${corta?`<button class="reco-corta" data-ir="${corta}" aria-label="Versión corta, 40 minutos">Corta<br>40 min</button>`:""}
-      </div></section>`
+    ${opciones.length?`<div class="reco-car" id="recoCar" role="group" aria-roledescription="carrusel" aria-label="Rutinas: desliza para ver otras">
+      ${opciones.map((x,i)=>tarjetaReco(x,i,opciones.length+1,p,!!c)).join("")}
+      <section class="reco reco-fin" aria-label="Ver todas">
+        <p class="reco-k">${opciones.length+1} de ${opciones.length+1}</p>
+        <h2>¿Otra cosa?</h2>
+        <p class="reco-fin-t">Mira todas las rutinas ordenadas por sector, o arma una sesión libre.</p>
+        <div class="reco-btns" style="flex-direction:column">
+          <button class="reco-go" id="irElegir2">Ver todas las rutinas</button>
+          <button class="reco-corta" id="recoInicio" style="height:48px">‹ Volver a la recomendada</button>
+        </div></section></div>`
     :`<div class="vacio" style="margin-top:14px"><strong>Sin rutinas</strong>Crea una en Rutinas o restaura las rutinas base.</div>`}
     <button class="ir-elegir" id="irElegir">${ICONO.persona}<span>Elegir otra rutina o sectores</span><i aria-hidden="true">›</i></button>
     ${ultimas.length?`<h3 class="lbl-ini">Últimas rutinas</h3>
@@ -629,6 +628,44 @@ function vInicio(app){
     </div>
     ${rp&&rp.toca?`<button class="resp-link" data-ir="historial">${esc(textoRespaldo(rp))} · respaldar en Historial ›</button>`:""}
     <p class="pie">${versionApp?"Versión "+esc(versionApp)+" · ":""}datos solo en este teléfono</p>`;
+  montarCarrusel();
+}
+
+/* una tarjeta del carrusel de Inicio: la primera es la recomendada; deslizando a la izquierda, las otras */
+function tarjetaReco(x,i,total,p,compacta){
+  const r=x.r, ejs=r.ejercicios, verEjs=ejs.length>8?ejs.slice(0,7):ejs;
+  const corta=CORTA_DE[r.clave]&&RUTINAS[CORTA_DE[r.clave]]&&!basesOcultas.includes(CORTA_DE[r.clave])?CORTA_DE[r.clave]:null;
+  const k=i===0?(p.pend.length?"Te conviene hoy":"Semana cumplida · si vas igual")
+    :x.cubre?"Otra opción · cubre "+pl(x.cubre,"serie pendiente","series pendientes"):"Otra opción";
+  return `<section class="reco${i?" otra":""}" aria-label="${esc(k)}: ${esc(r.nombre)}">
+      <p class="reco-k">${esc(k)}</p>
+      <button class="reco-sig" data-reco="${i+1}" aria-label="Siguiente rutina">${i+1}/${total} ›</button>
+      <div class="reco-top">
+        <h2>${esc(r.nombre)}${r.base&&r.sub?`<br>${esc(r.sub)}`:""}</h2>
+        <div class="reco-map">${miniMapas(r.s)}</div>
+      </div>
+      <div class="reco-ls">
+        <p>${pl(ejs.length,"ejercicio","ejercicios")} · unos ${minutosDe(ejs)} min</p>
+        ${compacta?"":`<ol>${verEjs.map(e=>`<li><span>${esc(e.n)}</span><b>${esc(objCorto(e))}</b></li>`).join("")}${
+          ejs.length>verEjs.length?`<li><span>y ${ejs.length-verEjs.length} más</span></li>`:""}</ol>`}
+      </div>
+      <div class="reco-btns">
+        <button class="reco-go" data-ir="${esc(r.clave)}">Entrenar</button>
+        ${corta?`<button class="reco-corta" data-ir="${corta}" aria-label="Versión corta, 40 minutos">Corta<br>40 min</button>`:""}
+      </div></section>`;
+}
+/* el carrusel recuerda la tarjeta visible y se mueve con los botones n/N › */
+function montarCarrusel(){
+  const car=document.getElementById("recoCar"); if(!car) return;
+  const n=car.children.length; recoPos=Math.min(recoPos,n-1);
+  car.scrollLeft=recoPos*car.clientWidth;
+  car.addEventListener("scroll",()=>{ recoPos=Math.round(car.scrollLeft/Math.max(1,car.clientWidth)) },{passive:true});
+}
+function irReco(i){
+  const car=document.getElementById("recoCar"); if(!car) return;
+  i=Math.max(0,Math.min(i,car.children.length-1)); recoPos=i;
+  const quieto=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  car.scrollTo({left:i*car.clientWidth,behavior:quieto?"auto":"smooth"});
 }
 
 /* ---------- elegir rutina: por sectores, con mini mapa ---------- */
@@ -1366,7 +1403,7 @@ document.addEventListener("pointerdown",ev=>{
 
 document.addEventListener("click",ev=>{
   if(!ev.target||!ev.target.closest) return;
-  const t=ev.target.closest("[data-ir],[data-chip],[data-elegir],#irElegir,#elegirLibre,[data-abrir],[data-ok],[data-ver],[data-usar],[data-uniej],[data-unihist],[data-copia],[data-borrarses],[data-saca],[data-mas],[data-menos],[data-add],[data-quita],[data-quitaSes],[data-sector],[data-nsector],[data-ntipo],[data-nfig],[data-dibujo],[data-efig],[data-borrarej],[data-borrarRut],[data-editarRut],[data-copiarRut],[data-ocultarbase],[data-crear],[data-zona],#cancelar,#terminar,#addEj,#atras,#tema,#uni,#borrar,#volverSes,#ordenar,#finOrden,#confSi,#confNo,#guardarRut,#rutOk,#guardarCambios,#actualizarRut,#verRutinas,#crearRutina,#retomar,#restaurarBases,#irSesiones,#nuevoEjercicio,#guardarEj,#cancelarEj,#descartarCurso,#resetCortes,#exportar,#importar,#reabrir,#finSin,#finMarcar,#finVolver");
+  const t=ev.target.closest("[data-ir],[data-reco],#irElegir2,#recoInicio,[data-chip],[data-elegir],#irElegir,#elegirLibre,[data-abrir],[data-ok],[data-ver],[data-usar],[data-uniej],[data-unihist],[data-copia],[data-borrarses],[data-saca],[data-mas],[data-menos],[data-add],[data-quita],[data-quitaSes],[data-sector],[data-nsector],[data-ntipo],[data-nfig],[data-dibujo],[data-efig],[data-borrarej],[data-borrarRut],[data-editarRut],[data-copiarRut],[data-ocultarbase],[data-crear],[data-zona],#cancelar,#terminar,#addEj,#atras,#tema,#uni,#borrar,#volverSes,#ordenar,#finOrden,#confSi,#confNo,#guardarRut,#rutOk,#guardarCambios,#actualizarRut,#verRutinas,#crearRutina,#retomar,#restaurarBases,#irSesiones,#nuevoEjercicio,#guardarEj,#cancelarEj,#descartarCurso,#resetCortes,#exportar,#importar,#reabrir,#finSin,#finMarcar,#finVolver");
   if(!t) return;
   // cualquier otro toque cancela las confirmaciones pendientes de la sesión
   if(finArmado&&!["terminar","finSin","finMarcar","finVolver"].includes(t.id)) finArmado=false;
@@ -1396,7 +1433,9 @@ function manejarClick(t){
       pausarSesion();
       abrirEditor(r.id); sesion.desdeSesion=true; render(); return}
     sesion=null; reordenar=false; vista="rutinas"; render(); return}
-  if(t.id==="irElegir"){ elegirSel=null; elegida=null; sesion=null; reordenar=false; vista="elegir"; render(); return}
+  if(t.dataset.reco){ irReco(+t.dataset.reco); return}
+  if(t.id==="recoInicio"){ irReco(0); return}
+  if(t.id==="irElegir"||t.id==="irElegir2"){ elegirSel=null; elegida=null; sesion=null; reordenar=false; vista="elegir"; render(); return}
   if(t.dataset.chip){const n=t.dataset.chip;
     elegirSel=elegirSel.includes(n)?elegirSel.filter(x=>x!==n):elegirSel.concat(n); elegida=null; render(); return}
   if(t.dataset.elegir){ elegida=t.dataset.elegir; render(); return}

@@ -393,3 +393,17 @@ body.en-inicio{padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
   line-height:1.15;width:118px;padding:6px 10px;flex:none}
 .barra-in>.btn{overflow:hidden;text-overflow:ellipsis}
 .barra-in>.btn.btn-el{font-size:18px;letter-spacing:.02em;padding-inline:10px}
+/* carrusel de Inicio: desliza a la izquierda para ver otras rutinas; al final, «Ver todas» */
+.reco-car{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;
+  margin-top:12px;align-items:stretch}
+.reco-car::-webkit-scrollbar{display:none}
+.reco-car>.reco{flex:0 0 100%;min-width:0;margin-top:0;scroll-snap-align:start;scroll-snap-stop:always;position:relative;
+  display:flex;flex-direction:column}
+.reco-car>.reco .reco-btns{margin-top:auto;padding-top:10px}
+.reco.otra{background:#c9a447}
+.reco-sig{position:absolute;top:0;right:0;min-width:56px;height:44px;padding:0 12px;border:0;background:none;color:#050b18;
+  font-family:var(--f-disp);font-weight:700;font-size:13px;opacity:.75;text-align:right}
+.reco-fin h2{font-size:25px;line-height:1.05;text-transform:uppercase;margin:12px 0 8px}
+.reco-fin-t{margin:0 0 12px;font-size:14px;line-height:1.4}
+.reco-fin .reco-btns{gap:8px}
+.reco-fin .reco-go,.reco-fin .reco-corta{width:100%;flex:none}
