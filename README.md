@@ -1,4 +1,4 @@
-# Pesas Enduro (App_Gym)
+# RYM (App_Gym)
 
 Registro de gimnasio para el celular, orientado a fuerza para ciclismo enduro.
 Es una PWA: se instala desde el navegador y funciona 100% sin conexión.

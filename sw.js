@@ -1,10 +1,10 @@
-/* Service worker de Pesas Enduro: guarda la app completa en el teléfono
+/* Service worker de RYM: guarda la app completa en el teléfono
    para que abra y funcione sin señal. Los datos de entrenamiento NO pasan por
    aquí: viven en el almacenamiento del navegador (ver js/almacen.js).
 
    Al publicar un cambio, sube VERSION: el teléfono baja la versión nueva la
    próxima vez que tenga señal y la usa desde la siguiente apertura. */
-const VERSION = "2026-12-15.6";
+const VERSION = "2026-12-15.7";
 const CACHE = "pesas-enduro-" + VERSION;
 const ARCHIVOS = [
   "./",
