@@ -407,3 +407,36 @@ body.en-inicio{padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
 .reco-car{transition:opacity .14s}
 .reco-car.vuelta{opacity:0}
 @media (prefers-reduced-motion:reduce){.reco-car{transition:none}}
+
+/* ---------- Elegir entrenamiento: pestañas Rutinas / + Crear nueva ---------- */
+.tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:10px 0 0;padding:4px;background:var(--surf);border-radius:var(--r)}
+.tabs button{min-height:44px;border:0;border-radius:var(--r2);background:none;color:var(--muted);font-weight:600;font-size:14px}
+.tabs button[aria-selected="true"]{background:var(--accent);color:var(--on-accent)}
+.cuerpos-crear{gap:26px;margin:8px 0 0}
+.cuerpos-crear .mapa{flex:0 0 auto;width:100px;max-height:none}
+.zonas-nom{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}
+.zonas-nom span{display:inline-flex;align-items:center;height:28px;padding:0 10px;border-radius:14px;font-size:12px;font-weight:600;
+  background:var(--surf);color:var(--muted)}
+.zonas-nom span.on{background:var(--accent);color:var(--on-accent)}
+.ej-fila{display:flex;align-items:center;gap:2px;min-height:50px;margin-bottom:5px;padding:0 2px 0 12px;border-radius:var(--r);
+  background:var(--surf);border:1px solid var(--surf);font-size:14px;font-weight:500}
+.ej-fila.on{background:var(--surf2);border-color:var(--accent)}
+.ej-fila>span{flex:1;min-width:0}
+.ej-mas,.ej-add{flex:none;width:44px;height:44px;border:0;background:none;display:grid;place-items:center;padding:0}
+.ej-mas{color:var(--muted);font-weight:700;font-size:20px;letter-spacing:1px}
+.ej-add i{width:28px;height:28px;border-radius:var(--r2);display:grid;place-items:center;font-style:normal;font-weight:700;font-size:16px;
+  border:1px solid var(--border-strong);color:var(--accent)}
+.ej-fila.on .ej-add i{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+/* ficha del ejercicio */
+.ficha-fig{position:relative;background:var(--surf);margin-top:12px;border-radius:var(--r);display:flex;justify-content:center;padding:30px 0 6px}
+.ficha-fig svg.anim{width:250px;height:229px}
+.fig-xl{width:220px;height:220px}
+.ficha-m{position:absolute;left:10px;top:10px;display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:var(--accent)}
+.ficha-m i{width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.ficha-ap{position:absolute;right:10px;top:10px;font-size:11.5px;color:var(--muted)}
+.ficha-desc{margin:14px 0 0;font-size:14px;line-height:1.5}
+.claves{display:grid;gap:6px}
+.claves div{background:var(--surf);border-radius:var(--r);padding:10px 10px 11px;display:flex;flex-direction:column;gap:5px}
+.claves span{font-family:var(--f-disp);font-weight:700;font-size:20px;line-height:1;color:var(--accent)}
+.claves b{font-family:var(--f-disp);font-weight:700;font-size:13px;line-height:1.15;text-transform:uppercase}
+.claves em{font-style:normal;font-size:12px;line-height:1.35;color:var(--muted)}
