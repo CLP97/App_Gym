@@ -576,7 +576,7 @@ function recomendadas(p){
 }
 const recomendada=p=>(recomendadas(p)[0]||{}).r||null;
 let recoPos=0;                       // a qué tarjeta deslizaste: sobrevive a un redibujo de Inicio
-const RECO_MAX=5;                    // la recomendada y 4 más; al final, «Ver todas»
+const RECO_MAX=5;                    // la recomendada y 4 más, en círculo
 
 const ICONO={
   historial:`<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>`,
@@ -606,15 +606,8 @@ function vInicio(app){
           c.cortes?" · se cerró sola "+c.cortes+(c.cortes===1?" vez":" veces"):""}</em></button>
       <button id="descartarCurso" class="descartar${armado("desc")?" peligro":""}" aria-label="Descartar la sesión sin terminar">Descartar</button></div>`:""}
     ${opciones.length?`<div class="reco-car" id="recoCar" role="group" aria-roledescription="carrusel" aria-label="Rutinas: desliza para ver otras">
-      ${opciones.map((x,i)=>tarjetaReco(x,i,opciones.length+1,p,!!c)).join("")}
-      <section class="reco reco-fin" aria-label="Ver todas">
-        <p class="reco-k">${opciones.length+1} de ${opciones.length+1}</p>
-        <h2>¿Otra cosa?</h2>
-        <p class="reco-fin-t">Mira todas las rutinas ordenadas por sector, o arma una sesión libre.</p>
-        <div class="reco-btns" style="flex-direction:column">
-          <button class="reco-go" id="irElegir2">Ver todas las rutinas</button>
-          <button class="reco-corta" id="recoInicio" style="height:48px">‹ Volver a la recomendada</button>
-        </div></section></div>`
+      ${opciones.map((x,i)=>tarjetaReco(x,i,opciones.length,p,!!c)).join("")}
+      </div>`
     :`<div class="vacio" style="margin-top:14px"><strong>Sin rutinas</strong>Crea una en Rutinas o restaura las rutinas base.</div>`}
     <button class="ir-elegir" id="irElegir">${ICONO.persona}<span>Elegir otra rutina o sectores</span><i aria-hidden="true">›</i></button>
     ${ultimas.length?`<h3 class="lbl-ini">Últimas rutinas</h3>
@@ -639,7 +632,7 @@ function tarjetaReco(x,i,total,p,compacta){
     :x.cubre?"Otra opción · cubre "+pl(x.cubre,"serie pendiente","series pendientes"):"Otra opción";
   return `<section class="reco${i?" otra":""}" aria-label="${esc(k)}: ${esc(r.nombre)}">
       <p class="reco-k">${esc(k)}</p>
-      <button class="reco-sig" data-reco="${i+1}" aria-label="Siguiente rutina">${i+1}/${total} ›</button>
+      ${total>1?`<button class="reco-sig" data-reco="${i+1}" aria-label="Siguiente rutina">${i+1}/${total} ›</button>`:""}
       <div class="reco-top">
         <h2>${esc(r.nombre)}${r.base&&r.sub?`<br>${esc(r.sub)}`:""}</h2>
         <div class="reco-map">${miniMapas(r.s)}</div>
@@ -676,9 +669,14 @@ function montarCarrusel(){
 }
 function irReco(i){
   const car=document.getElementById("recoCar"); if(!car) return;
-  i=Math.max(0,Math.min(i,car.children.length-1)); recoPos=i;
+  const n=car.children.length, j=((i%n)+n)%n;          // circular: después de la última vuelve a la primera
+  recoPos=j;
   const quieto=matchMedia("(prefers-reduced-motion: reduce)").matches;
-  car.scrollTo({left:i*pasoReco(car),behavior:quieto?"auto":"smooth"});
+  if(j!==i&&!quieto){                                    // al dar la vuelta, cambio rápido en vez de recorrerlas todas
+    car.classList.add("vuelta");
+    setTimeout(()=>{ car.scrollLeft=j*pasoReco(car); car.classList.remove("vuelta") },140);
+    return }
+  car.scrollTo({left:j*pasoReco(car),behavior:quieto||j!==i?"auto":"smooth"});
 }
 
 /* ---------- elegir rutina: por sectores, con mini mapa ---------- */
@@ -1416,7 +1414,7 @@ document.addEventListener("pointerdown",ev=>{
 
 document.addEventListener("click",ev=>{
   if(!ev.target||!ev.target.closest) return;
-  const t=ev.target.closest("[data-ir],[data-reco],#irElegir2,#recoInicio,[data-chip],[data-elegir],#irElegir,#elegirLibre,[data-abrir],[data-ok],[data-ver],[data-usar],[data-uniej],[data-unihist],[data-copia],[data-borrarses],[data-saca],[data-mas],[data-menos],[data-add],[data-quita],[data-quitaSes],[data-sector],[data-nsector],[data-ntipo],[data-nfig],[data-dibujo],[data-efig],[data-borrarej],[data-borrarRut],[data-editarRut],[data-copiarRut],[data-ocultarbase],[data-crear],[data-zona],#cancelar,#terminar,#addEj,#atras,#tema,#uni,#borrar,#volverSes,#ordenar,#finOrden,#confSi,#confNo,#guardarRut,#rutOk,#guardarCambios,#actualizarRut,#verRutinas,#crearRutina,#retomar,#restaurarBases,#irSesiones,#nuevoEjercicio,#guardarEj,#cancelarEj,#descartarCurso,#resetCortes,#exportar,#importar,#reabrir,#finSin,#finMarcar,#finVolver");
+  const t=ev.target.closest("[data-ir],[data-reco],[data-chip],[data-elegir],#irElegir,#elegirLibre,[data-abrir],[data-ok],[data-ver],[data-usar],[data-uniej],[data-unihist],[data-copia],[data-borrarses],[data-saca],[data-mas],[data-menos],[data-add],[data-quita],[data-quitaSes],[data-sector],[data-nsector],[data-ntipo],[data-nfig],[data-dibujo],[data-efig],[data-borrarej],[data-borrarRut],[data-editarRut],[data-copiarRut],[data-ocultarbase],[data-crear],[data-zona],#cancelar,#terminar,#addEj,#atras,#tema,#uni,#borrar,#volverSes,#ordenar,#finOrden,#confSi,#confNo,#guardarRut,#rutOk,#guardarCambios,#actualizarRut,#verRutinas,#crearRutina,#retomar,#restaurarBases,#irSesiones,#nuevoEjercicio,#guardarEj,#cancelarEj,#descartarCurso,#resetCortes,#exportar,#importar,#reabrir,#finSin,#finMarcar,#finVolver");
   if(!t) return;
   // cualquier otro toque cancela las confirmaciones pendientes de la sesión
   if(finArmado&&!["terminar","finSin","finMarcar","finVolver"].includes(t.id)) finArmado=false;
@@ -1447,8 +1445,7 @@ function manejarClick(t){
       abrirEditor(r.id); sesion.desdeSesion=true; render(); return}
     sesion=null; reordenar=false; vista="rutinas"; render(); return}
   if(t.dataset.reco){ irReco(+t.dataset.reco); return}
-  if(t.id==="recoInicio"){ irReco(0); return}
-  if(t.id==="irElegir"||t.id==="irElegir2"){ elegirSel=null; elegida=null; sesion=null; reordenar=false; vista="elegir"; render(); return}
+  if(t.id==="irElegir"){ elegirSel=null; elegida=null; sesion=null; reordenar=false; vista="elegir"; render(); return}
   if(t.dataset.chip){const n=t.dataset.chip;
     elegirSel=elegirSel.includes(n)?elegirSel.filter(x=>x!==n):elegirSel.concat(n); elegida=null; render(); return}
   if(t.dataset.elegir){ elegida=t.dataset.elegir; render(); return}
