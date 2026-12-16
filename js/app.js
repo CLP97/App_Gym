@@ -695,9 +695,9 @@ function ejerciciosDeZona(z){
 }
 function vCrear(app,bin){
   const zs=crearZonas, sel=new Set(crearEjs);
-  app.innerHTML=tabsElegir()+`<p class="ayuda-el">Toca una parte del cuerpo para ver los ejercicios que la trabajan.</p>
+  app.innerHTML=tabsElegir()+`<p class="ayuda-el">Toca una parte del cuerpo o su nombre para ver los ejercicios que la trabajan.</p>
     <div class="cuerpos cuerpos-crear">${FIGURAS.mapa("frente",new Set(zs))}${FIGURAS.mapa("espalda",new Set(zs))}</div>
-    <div class="zonas-nom" aria-label="Zonas elegidas">${SECTORES.map(n=>`<span class="${zs.includes(n)?"on":""}">${esc(n)}</span>`).join("")}</div>
+    <div class="zonas-nom" role="group" aria-label="Zonas">${SECTORES.map(n=>`<button class="${zs.includes(n)?"on":""}" data-zona="${esc(n)}" aria-pressed="${zs.includes(n)}">${esc(n)}</button>`).join("")}</div>
     ${zs.length?zs.slice().reverse().map(z=>{const ls=ejerciciosDeZona(z);
       return `<div class="sec-lbl" style="margin:14px 0 6px">${esc(z)} · ${pl(ls.length,"ejercicio","ejercicios")}</div>`
         +ls.map(n=>{const on=sel.has(n);
