@@ -4,7 +4,8 @@
      con ángulos de cada tramo del cuerpo y se centra sola en una caja de 100×100.
      Lo que no tiene pose (ejercicios propios) usa una figura de pie con mancuernas;
      el músculo que trabaja va siempre en dorado.
-   - FIGURAS.mapa("frente"|"espalda", zonasElegidas): mapa del cuerpo para elegir zonas. */
+   - FIGURAS.mapa("frente"|"espalda", zonasElegidas): mapa del cuerpo para elegir zonas.
+   - FIGURAS.mini("frente"|"espalda", {músculo: 1|2}, etiqueta): mini mapa para mirar (2 = lleno, 1 = a medias). */
 const FIGURAS=(()=>{
 /* Poses propias, dibujadas por cinemática simple.
    Cada pose da ángulos absolutos de cada tramo (0° = derecha, 90° = abajo).
@@ -329,6 +330,17 @@ function mapa(vista,estilo,sel){
   return `<svg viewBox="0 0 200 420" class="mapa mapa-${estilo}" aria-label="Vista de ${vista==="frente"?"frente":"espalda"}">${SIL}${s}${vista==="frente"?DET_F:DET_E}</svg>`;
 }
 
+/* mini mapa (solo para mirar, no se toca): músculo con nivel 2 lleno, nivel 1 a medias */
+function mini(vista,niveles,etiqueta){
+  const Z=vista==="frente"?FRENTE:ESPALDA;
+  let s="";
+  for(const z in Z){
+    const o=Z[z], n=niveles[z]||0;
+    s+=`<g class="mz${n>=2?" l2":n?" l1":""}">${o.m?espejo(o.m):""}${o.c||""}</g>`;
+  }
+  return `<svg viewBox="0 0 200 420" class="mapa-mini" ${etiqueta?`role="img" aria-label="${etiqueta}"`:`aria-hidden="true"`}>${SIL}${s}</svg>`;
+}
+
 const cache=new Map();
 return {
   tiene:n=>Object.prototype.hasOwnProperty.call(POSES,n),
@@ -340,6 +352,8 @@ return {
     }
     return cache.get(k);
   },
-  mapa:(vista,sel)=>mapa(vista,"tecnico",sel)
+  mapa:(vista,sel)=>mapa(vista,"tecnico",sel),
+  mini,
+  zonas:vista=>Object.keys(vista==="frente"?FRENTE:ESPALDA)
 };
 })();
