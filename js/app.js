@@ -143,7 +143,7 @@ let exportando=false, importando=false;
 let versionNueva=false, versionApp="";   // ver «versión nueva» al final
 let vista="inicio", sesion=null, historial=[], unidad="kg", detalle=null, claveVista=null, busqueda="", reordenar=false, rutinasPropias=[], panelRut=false, filtroSector="", modoEdicion=false, basesOcultas=[],
   misEjercicios=[], nuevoEj=null, editFig=null, gruposRut=[], zonasSel=new Set(),
-  finArmado=false, elegirSel=null, elegida=null,
+  finArmado=false, elegirSel=null, elegida=null, rutMenu=null,
   elegirTab="rut", crearZonas=[], crearEjs=[], fichaEj=null, fichaDesde=null;
 
 /* ---------- confirmaciones ----------
@@ -242,7 +242,8 @@ const editorConCambios=()=>!!sesion&&!!sesion.editando&&firmaEditor(sesion)!==se
 function salirEditor(){
   if(!sesion||!sesion.editando) return;
   const nom=String(sesion.nombre||"").trim()||"la rutina", copia=sesion.borrador;
-  const salir=()=>{ sesion=null; reordenar=false; vista="rutinas"; render();
+  const volver=sesion.desdeElegir?"elegir":"rutinas";
+  const salir=()=>{ sesion=null; reordenar=false; vista=volver; render();
     if(copia) avisar("La copia no se guardó") };
   if(!editorConCambios()){ salir(); return }
   confirmar("salirEd",{texto:copia?`¿Salir sin guardar? La copia <b>${esc(nom)}</b> no queda en tus rutinas.`
@@ -264,10 +265,10 @@ async function guardarCambios(){
   if(!sesion.ejercicios.length){                 // rutina sin ejercicios: se guarda y sigues aquí
     sesion.nombre=nom; sesion.borrador=false; sesion.sub="Editando rutina"; sesion.firma0=firmaEditor(sesion); render();
     avisar("«"+nom+"» guardada. Agrega ejercicios cuando quieras"); return}
-  const abrir=sesion.desdeSesion;
+  const abrir=sesion.desdeSesion, volver=sesion.desdeElegir?"elegir":"rutinas";
   sesion=null;
   if(abrir){ abrirSesion("c:"+id); avisar("«"+nom+"» lista para entrenar") }   // va directo a la rutina
-  else { vista="rutinas"; render(); avisar(nueva?"«"+nom+"» guardada en tus rutinas":"Rutina actualizada") }
+  else { vista=volver; render(); avisar(nueva?"«"+nom+"» guardada en tus rutinas":"Rutina actualizada") }
 }
 /* la sesión es una copia: si cambiaste ejercicios o series durante el entrenamiento,
    la rutina guardada no se entera salvo que lo pidas */
@@ -302,11 +303,43 @@ function aplicarTema(t){
   document.documentElement.setAttribute("data-theme",claro?"light":"dark");
   const m=document.querySelector('meta[name="theme-color"]'); if(m) m.content=claro?"#eef1f7":"#050b18";
 }
+/* rutinas nuevas que trae la app: entran una sola vez como rutinas tuyas (se pueden editar
+   o eliminar con ⋯ y no vuelven a aparecer). Cada una con 1 o 2 sectores, sin mezclar
+   empuje y tirón. No tocan las rutinas base ni el historial. */
+const SEMILLAS=[{marca:"rutinas-2026-12",rutinas:[
+  {id:"rs-piernas",nombre:"Piernas · Cuádriceps y Glúteos",ejercicios:[
+    {n:"Sentadilla trasera",o:"4×5-6",c:P,d:165},
+    {n:"Zancadas caminando",o:"3×8-10 c/pierna",c:P,d:90},
+    {n:"Step-up al cajón",o:"3×8 c/pierna",c:P,d:90},
+    {n:"Hip thrust",o:"4×8-10",c:P,d:120},
+    {n:"Extensión de cuádriceps",o:"3×12-15",c:P,d:60}]},
+  {id:"rs-empuje",nombre:"Empuje · Pecho y Hombro",ejercicios:[
+    {n:"Press banca",o:"4×6-8",c:P,d:150},
+    {n:"Press militar barra",o:"4×6-8",c:P,d:120},
+    {n:"Press banca mancuernas",o:"3×8-10",c:P,d:90},
+    {n:"Elevaciones laterales",o:"3×12-15",c:P,d:60},
+    {n:"Flexiones de brazos",o:"2×máx",c:R,d:60}]},
+  {id:"rs-tiron",nombre:"Tirón · Espalda y Bíceps",ejercicios:[
+    {n:"Dominadas",o:"4×máx",c:R,d:120},
+    {n:"Remo con barra",o:"4×6-8",c:P,d:120},
+    {n:"Remo con mancuerna a 1 brazo",o:"3×8-10",c:P,d:90},
+    {n:"Curl martillo",o:"3×10-12",c:P,d:60},
+    {n:"Curl barra Z",o:"3×8-10",c:P,d:60}]}]}];
+function sembrarRutinas(){
+  const hechas=lsSemillas(); let cambio=false;
+  SEMILLAS.forEach(g=>{ if(hechas.includes(g.marca)) return;
+    g.rutinas.forEach(r=>{ if(!rutinasPropias.some(x=>x.id===r.id)){
+      rutinasPropias.push({...r,ts:Date.now(),ejercicios:r.ejercicios.map(e=>({...e}))}); cambio=true } });
+    hechas.push(g.marca) });
+  if(cambio){ rutinasPropias.forEach((x,i)=>{x.orden=i}); lsRut(rutinasPropias) }
+  if(hechas.length!==lsSemillas().length) lsSemillas(hechas);
+}
 async function cargar(){
   aplicarTema(lsTema());
   historial=lsLeer(); rutinasPropias=lsRut();
   basesOcultas=lsBases(); misEjercicios=lsEjer();
   const u=lsUnidad(); if(u==="kg"||u==="lb") unidad=u;
+  sembrarRutinas();
 }
 async function guardarSesion(s){
   historial.unshift(s); lsGuardar(historial);          // sin tope: el historial nunca se recorta
@@ -429,7 +462,8 @@ function render(){
     :vista==="rutinas"?"Editar: borrar rutinas"
     :"Editar: borrar ejercicios tuyos");
   if(vista!=="sesion") finArmado=false;
-  if(vista!=="inicio") recoPos=0;                // al volver a Inicio parte en la recomendada
+  if(vista!=="inicio") recoPos=0;
+  if(vista!=="elegir"||elegirTab!=="rut") rutMenu=null;                // al volver a Inicio parte en la recomendada
   /* una sesión que se está armando no se entrena sin pasar por «Entrenar»: si llegara
      a la pantalla de entrenamiento, nada de lo anotado se guardaría */
   if(vista==="sesion"&&sesion&&sesion.armando) vista="zonas";
@@ -441,7 +475,7 @@ function render(){
   const y=window.scrollY;
   if(vista==="inicio"){ tit.textContent="RYM"; sub.textContent=subInicio(); vInicio(app) }
   else if(vista==="elegir"){ tit.textContent="Elegir entrenamiento";
-    sub.textContent=elegirTab==="crear"?(crearEjs.length?pl(crearEjs.length,"ejercicio elegido","ejercicios elegidos"):"Arma una rutina nueva"):"Por sectores pendientes";
+    sub.textContent=elegirTab==="crear"?(crearEjs.length?pl(crearEjs.length,"ejercicio elegido","ejercicios elegidos"):"Arma una rutina nueva"):pl(rutinasPropias.length+basesVisibles().length,"rutina","rutinas");
     vElegir(app,bin); barra.hidden=false }
   else if(vista==="ficha"){ const d=datosFicha(fichaEj); tit.textContent=fichaEj; sub.textContent=d.grupo+" · "+d.campos; vFicha(app,bin); barra.hidden=false }
   else if(vista==="sesion"){ tit.textContent=sesion.nombre;
@@ -553,9 +587,8 @@ function cuandoFue(t,may){
   return may?x[0].toUpperCase()+x.slice(1):x;
 }
 function subInicio(){
-  const d=new Date(), h=PLAN.hecho(historial,sectorDe,Date.now());
-  return DIAS[d.getDay()][0].toUpperCase()+DIAS[d.getDay()].slice(1)+" "+d.getDate()+" "+MESES[d.getMonth()]
-    +" · semana: "+h.sesiones+" de "+SESIONES_SEMANA+" sesiones";
+  const h=PLAN.hecho(historial,sectorDe,Date.now());
+  return "Semana: "+h.sesiones+" de "+SESIONES_SEMANA+" sesiones";
 }
 /* mini mapa de una rutina: 4 o más series lleno, menos a medias */
 function nivelesDe(s){const n={}; for(const m in s) n[m]=s[m]>=4?2:1; return n}
@@ -755,29 +788,40 @@ function vFicha(app,bin){
 const listaY=a=>a.length>1?a.slice(0,-1).join(", ")+" y "+a[a.length-1]:a[0]||"";
 function vElegir(app,bin){
   if(elegirTab==="crear") return vCrear(app,bin);
-  const p=datosPlan();
-  if(!elegirSel) elegirSel=p.pend.slice();
-  const sel=SECTORES.filter(n=>elegirSel.includes(n));
-  const rk=PLAN.ranking(p.rutinas,sel,p.obj,p.semana,p.recientes);
+  /* todas tus rutinas y las base, ordenadas por lo pendiente de la semana; sin filtros por sector */
+  const p=datosPlan(), sel=p.pend;
+  const cubren=PLAN.ranking(p.rutinas,sel,p.obj,p.semana,p.recientes);
+  const rk=cubren.concat(PLAN.ranking(p.rutinas,[],p.obj,p.semana,p.recientes)
+    .filter(x=>!cubren.some(y=>y.r.clave===x.r.clave)).map(x=>({...x,cubre:0,rec:[]})));
   if(!rk.some(x=>x.r.clave===elegida)) elegida=rk[0]?rk[0].r.clave:null;
   const hoy=inicioDia(Date.now());
   const cuando=n=>{const d=Math.round((hoy-inicioDia(p.ultimo[n]))/864e5); return d<=0?"hoy":d===1?"ayer":"hace "+d+" días"};
-  app.innerHTML=tabsElegir()+`<p class="ayuda-el">${sel.length?"Ordenadas por lo que cubren de: "+esc(sel.join(", ")):"Sin sectores marcados: todas las rutinas"}</p>
-    <div class="chips-x" role="group" aria-label="Sectores">${SECTORES.map(n=>`<button class="chip${sel.includes(n)?" on":""}" aria-pressed="${sel.includes(n)}" data-chip="${esc(n)}">${esc(n)}${
-      p.pend.includes(n)?`<span class="falta">${p.obj[n]-(p.semana[n]||0)}</span>`:""}</button>`).join("")}</div>
+  app.innerHTML=tabsElegir()+`<p class="ayuda-el">Ordenadas por lo que te falta esta semana. Toca ⋯ para editar una rutina.</p>
     <div class="rut-ops" role="radiogroup" aria-label="Rutinas">${rk.map((x,i)=>{const r=x.r, on=r.clave===elegida, u=usoRut.get(r.clave);
       const rec=x.rec.length?x.rec:[];
-      return `<button class="rut-op${on?" on":""}" role="radio" aria-checked="${on}" data-elegir="${esc(r.clave)}">
+      return `<div class="rut-fila${on?" on":""}"><button class="rut-op" role="radio" aria-checked="${on}" data-elegir="${esc(r.clave)}">
         <span class="rut-maps">${FIGURAS.mini("frente",nivelesDe(r.s))}${FIGURAS.mini("espalda",nivelesDe(r.s))}</span>
         <span class="rut-txt">
-          <span class="rut-n"><b>${esc(nombreLargo(r))}</b>${i===0&&sel.length?`<span class="mejor">Mejor</span>`:""}</span>
-          <span class="rut-det">${sel.length?"Cubre "+pl(x.cubre,"serie","series")+" de lo marcado · ":""}${u?"última "+cuandoFue(u.ts):"nunca hecha"}</span>
+          <span class="rut-n"><b>${esc(nombreLargo(r))}</b>${i===0&&x.cubre?`<span class="mejor">Mejor</span>`:""}</span>
+          <span class="rut-det">${x.cubre?"Cubre "+pl(x.cubre,"serie pendiente","series pendientes")+" · ":""}${u?"última "+cuandoFue(u.ts):"nunca hecha"}</span>
           <span class="rut-sec">${esc(Object.keys(r.s).sort((a,b)=>r.s[b]-r.s[a]).join(" · "))}</span>
           ${rec.length?`<span class="rut-av">${esc(listaY(rec))}: ${rec.length>1?"los":"lo"} entrenaste ${cuando(rec.reduce((a,n)=>p.ultimo[n]>p.ultimo[a]?n:a))}</span>`:""}
-        </span></button>`}).join("")}
-      ${rk.length?"":`<p class="aviso" style="text-align:left">Ninguna rutina trabaja esos sectores. Prueba con sesión libre.</p>`}</div>`;
+        </span></button>
+        <button class="rut-mas" data-rutmenu="${esc(r.clave)}" aria-label="Opciones de ${esc(r.nombre)}">⋯</button></div>`}).join("")}
+      ${rk.length?"":`<p class="aviso" style="text-align:left">No tienes rutinas. Crea una en «+ Crear nueva».</p>`}</div>`;
+  if(rutMenu&&!confirma){                         // menú ⋯ en la barra de abajo, al alcance del pulgar
+    const r=rk.find(x=>x.r.clave===rutMenu);
+    if(r){ const propia=!r.r.base;
+      bin.innerHTML=`<div class="conf"><p><b>${esc(r.r.nombre)}</b>${propia?"":" · rutina base: se edita una copia"}</p>
+        <div class="fin-btns">${propia
+          ?`<button class="btn ghost" id="menuBorrar">Eliminar</button><button class="btn" id="menuEditar">Editar</button>`
+          :`<button class="btn" id="menuCopiar">Copiar y editar</button>`}</div>
+        <button class="btn ghost fin-volver" id="menuNo">Cancelar</button></div>`;
+      return }
+    rutMenu=null;
+  }
   const cur=rk.find(x=>x.r.clave===elegida);
-  bin.innerHTML=`<button class="btn ghost libre-con" id="elegirLibre">Sesión libre${sel.length?" con estos":""}</button>
+  bin.innerHTML=`<button class="btn ghost libre-con" id="elegirLibre">Sesión libre</button>
     <button class="btn btn-el" ${cur?`data-ir="${esc(cur.r.clave)}"`:"disabled"}>${cur?"Entrenar · "+esc(cur.r.nombre.replace(/^Sesión (\d)/,"S$1")):"Entrenar"}</button>`;
 }
 
@@ -1430,6 +1474,7 @@ function irAtras(){
   if(!puedeVolver()) return false;
   if(confirma){ const c=confirma; confirma=null; render(); if(c.alNo) c.alNo(); return true}   // atrás = Cancelar
   if(reordenar){reordenar=false;render();return true}
+  if(rutMenu){rutMenu=null;render();return true}                // atrás cierra el menú ⋯
   if(vista==="ficha"){ vista=fichaDesde||"inicio"; fichaEj=null; render(); return true}
   if(vista==="elegir"&&elegirTab==="crear"&&crearEjs.length){        // lo elegido se pierde: pregunta antes
     confirmar("salirCrear",{texto:`¿Salir sin crear la rutina? Se pierden ${pl(crearEjs.length,"ejercicio elegido","ejercicios elegidos")}.`,
@@ -1494,7 +1539,7 @@ document.addEventListener("pointerdown",ev=>{
 
 document.addEventListener("click",ev=>{
   if(!ev.target||!ev.target.closest) return;
-  const t=ev.target.closest("[data-ir],[data-reco],[data-tab],[data-ficha],[data-cpick],#crearSeguir,#atras2,[data-chip],[data-elegir],#irElegir,#elegirLibre,[data-abrir],[data-ok],[data-ver],[data-usar],[data-uniej],[data-unihist],[data-copia],[data-borrarses],[data-saca],[data-mas],[data-menos],[data-add],[data-quita],[data-quitaSes],[data-sector],[data-nsector],[data-ntipo],[data-nfig],[data-dibujo],[data-efig],[data-borrarej],[data-borrarRut],[data-editarRut],[data-copiarRut],[data-ocultarbase],[data-crear],[data-zona],#cancelar,#terminar,#addEj,#atras,#tema,#uni,#borrar,#volverSes,#ordenar,#finOrden,#confSi,#confNo,#guardarRut,#rutOk,#guardarCambios,#actualizarRut,#verRutinas,#crearRutina,#retomar,#restaurarBases,#irSesiones,#nuevoEjercicio,#guardarEj,#cancelarEj,#descartarCurso,#resetCortes,#exportar,#importar,#reabrir,#finSin,#finMarcar,#finVolver");
+  const t=ev.target.closest("[data-ir],[data-reco],[data-tab],[data-rutmenu],#menuBorrar,#menuEditar,#menuCopiar,#menuNo,[data-ficha],[data-cpick],#crearSeguir,#atras2,[data-elegir],#irElegir,#elegirLibre,[data-abrir],[data-ok],[data-ver],[data-usar],[data-uniej],[data-unihist],[data-copia],[data-borrarses],[data-saca],[data-mas],[data-menos],[data-add],[data-quita],[data-quitaSes],[data-sector],[data-nsector],[data-ntipo],[data-nfig],[data-dibujo],[data-efig],[data-borrarej],[data-borrarRut],[data-editarRut],[data-copiarRut],[data-ocultarbase],[data-crear],[data-zona],#cancelar,#terminar,#addEj,#atras,#tema,#uni,#borrar,#volverSes,#ordenar,#finOrden,#confSi,#confNo,#guardarRut,#rutOk,#guardarCambios,#actualizarRut,#verRutinas,#crearRutina,#retomar,#restaurarBases,#irSesiones,#nuevoEjercicio,#guardarEj,#cancelarEj,#descartarCurso,#resetCortes,#exportar,#importar,#reabrir,#finSin,#finMarcar,#finVolver");
   if(!t) return;
   // cualquier otro toque cancela las confirmaciones pendientes de la sesión
   if(finArmado&&!["terminar","finSin","finMarcar","finVolver"].includes(t.id)) finArmado=false;
@@ -1524,6 +1569,17 @@ function manejarClick(t){
       pausarSesion();
       abrirEditor(r.id); sesion.desdeSesion=true; render(); return}
     sesion=null; reordenar=false; vista="rutinas"; render(); return}
+  if(t.dataset.rutmenu){ rutMenu=rutMenu===t.dataset.rutmenu?null:t.dataset.rutmenu; render(); return}
+  if(t.id==="menuNo"){ rutMenu=null; render(); return}
+  if(t.id==="menuEditar"||t.id==="menuCopiar"){ const k=rutMenu; rutMenu=null; if(!k) return;
+    if(t.id==="menuEditar") abrirEditor(k.slice(2)); else copiarRutina(k);
+    if(sesion&&sesion.editando) sesion.desdeElegir=true;      // al salir o guardar vuelve a Elegir
+    return}
+  if(t.id==="menuBorrar"){ const k=rutMenu, r=rutinasPropias.find(x=>"c:"+x.id===k); if(!r){rutMenu=null; render(); return}
+    rutMenu=null;
+    confirmar("rut:"+r.id,{texto:`¿Eliminar la rutina <b>${esc(r.nombre)}</b>? Tu historial no cambia.`,si:"Eliminar",no:"Conservar"},()=>{
+      borrarRutina(r.id).then(()=>{ if(elegida===k) elegida=null; render(); avisar("Rutina eliminada") }) });
+    return}
   if(t.dataset.tab){ elegirTab=t.dataset.tab; render(); return}
   if(t.dataset.ficha){ fichaDesde=vista; fichaEj=t.dataset.ficha; vista="ficha"; render(); return}
   if(t.dataset.cpick){ const n=t.dataset.cpick;
@@ -1534,9 +1590,7 @@ function manejarClick(t){
   if(t.id==="atras2"){ irAtras(); return}
   if(t.dataset.reco){ irReco(+t.dataset.reco); return}
   if(t.id==="irElegir"){ elegirTab="rut"; limpiarCrear(); elegirSel=null; elegida=null; sesion=null; reordenar=false; vista="elegir"; render(); return}
-  if(t.dataset.chip){const n=t.dataset.chip;
-    elegirSel=elegirSel.includes(n)?elegirSel.filter(x=>x!==n):elegirSel.concat(n); elegida=null; render(); return}
-  if(t.dataset.elegir){ elegida=t.dataset.elegir; render(); return}
+  if(t.dataset.elegir){ elegida=t.dataset.elegir; rutMenu=null; render(); return}
   if(t.id==="elegirLibre"){ const sel=(elegirSel||[]).slice(); abrirSesion("libre");
     if(sesion){ sesion.desdeElegir=true; zonasSel=new Set(sel); render() }
     return}

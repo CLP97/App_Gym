@@ -29,9 +29,10 @@ const CLAVES={
   ejercicios:LS+".ejer",      // ejercicios propios de la biblioteca
   unidad:    LS+".uni",       // kg o lb
   tema:      LS+".tema",      // "dark" o "light" (sin elegir: oscuro)
-  respaldo:  LS+".resp"       // último Exportar: {ts, ids de las sesiones que incluyó}
+  respaldo:  LS+".resp",      // último Exportar: {ts, ids de las sesiones que incluyó}
+  semillas:  LS+".semillas"   // rutinas nuevas de la app que ya se agregaron (no se repiten)
 };
-const CONFIG=["curso","cortes","rutinas","bases","ejercicios","unidad","tema","respaldo"];
+const CONFIG=["curso","cortes","rutinas","bases","ejercicios","unidad","tema","respaldo","semillas"];
 /* claves que además se copian al instante en localStorage: la sesión en curso
    (por si el teléfono cierra la app de golpe) y el tema (se aplica antes de pintar) */
 const ESPEJO=["curso","tema"];
@@ -274,6 +275,8 @@ function lsRut(a){ if(a) Almacen.escribir("rutinas",a); const r=Almacen.leer("ru
 function lsBases(a){ if(a) Almacen.escribir("bases",a); const r=Almacen.leer("bases",[]); return Array.isArray(r)?r:[] }
 /* ejercicios que agregaste tú a la biblioteca: {n: nombre, t: tipo, m: sector} */
 function lsEjer(a){ if(a) Almacen.escribir("ejercicios",a); const r=Almacen.leer("ejercicios",[]); return Array.isArray(r)?r:[] }
+/* rutinas que trae la app y ya se agregaron una vez: si las eliminas, no vuelven */
+function lsSemillas(a){ if(a) Almacen.escribir("semillas",a); const r=Almacen.leer("semillas",[]); return Array.isArray(r)?r:[] }
 function lsUnidad(u){ if(u) Almacen.escribir("unidad",u); const v=Almacen.leer("unidad",null); return v==="kg"||v==="lb"?v:null }
 function lsCurso(s){ if(s!==undefined){ if(s) Almacen.escribir("curso",s); else Almacen.borrar("curso") }
   return Almacen.leer("curso",null) }
