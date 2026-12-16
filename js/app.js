@@ -143,7 +143,8 @@ let exportando=false, importando=false;
 let versionNueva=false, versionApp="";   // ver «versión nueva» al final
 let vista="inicio", sesion=null, historial=[], unidad="kg", detalle=null, claveVista=null, busqueda="", reordenar=false, rutinasPropias=[], panelRut=false, filtroSector="", modoEdicion=false, basesOcultas=[],
   misEjercicios=[], nuevoEj=null, editFig=null, gruposRut=[], zonasSel=new Set(),
-  finArmado=false, elegirSel=null, elegida=null;
+  finArmado=false, elegirSel=null, elegida=null,
+  elegirTab="rut", crearZonas=[], crearEjs=[], fichaEj=null, fichaDesde=null;
 
 /* ---------- confirmaciones ----------
    Todo lo que borra o descarta pide confirmar en una franja en la barra de abajo,
@@ -412,7 +413,7 @@ function render(){
   bExp.hidden=vista!=="historial"||!historial.length;
   bExp.disabled=exportando;
   bExp.lastChild.textContent=exportando?"Preparando…":"Exportar";
-  document.getElementById("tema").hidden=vista==="historial";      // en Historial el espacio es para Exportar y Editar
+  document.getElementById("tema").hidden=vista==="historial"||vista==="elegir"||vista==="ficha";   // ahí el espacio es para el título y sus botones
   /* el botón de la cabecera dice con palabras lo que hace en cada pantalla */
   const bRut=document.getElementById("verRutinas");
   const rutSes=vista==="sesion"&&sesion&&!sesion.editando&&!reordenar?rutinaDeSesion():null;
@@ -439,7 +440,10 @@ function render(){
 
   const y=window.scrollY;
   if(vista==="inicio"){ tit.textContent="Pesas Enduro"; sub.textContent=subInicio(); vInicio(app) }
-  else if(vista==="elegir"){ tit.textContent="Elegir rutina"; sub.textContent="Por sectores pendientes"; vElegir(app,bin); barra.hidden=false }
+  else if(vista==="elegir"){ tit.textContent="Elegir entrenamiento";
+    sub.textContent=elegirTab==="crear"?(crearEjs.length?pl(crearEjs.length,"ejercicio elegido","ejercicios elegidos"):"Arma una rutina nueva"):"Por sectores pendientes";
+    vElegir(app,bin); barra.hidden=false }
+  else if(vista==="ficha"){ const d=datosFicha(fichaEj); tit.textContent=fichaEj; sub.textContent=d.grupo+" · "+d.campos; vFicha(app,bin); barra.hidden=false }
   else if(vista==="sesion"){ tit.textContent=sesion.nombre;
     sub.textContent=reordenar?"Cambiando el orden":(sesion.sub||fechaLarga(sesion.fecha)); vSesion(app,bin); barra.hidden=false }
   else if(vista==="historial"){ tit.textContent="Historial";
@@ -456,7 +460,7 @@ function render(){
   if(confirma){ pintarConfirma(bin); barra.hidden=false }
   document.body.classList.toggle("con-conf",!!confirma);
   document.body.classList.toggle("en-inicio",vista==="inicio");
-  const clave=vista+(sesion?sesion.id:"")+(detalle?detalle.id:"");
+  const clave=vista+(vista==="elegir"?elegirTab:"")+(vista==="ficha"?fichaEj:"")+(sesion?sesion.id:"")+(detalle?detalle.id:"");
   if(clave!==claveVista){ claveVista=clave; window.scrollTo(0,0) } else window.scrollTo(0,y);
   if(focoId){const n=document.getElementById(focoId);
     if(n&&n!==document.activeElement&&typeof n.focus==="function"){
@@ -679,9 +683,78 @@ function irReco(i){
   car.scrollTo({left:j*pasoReco(car),behavior:quieto||j!==i?"auto":"smooth"});
 }
 
+/* ---------- + Crear nueva: zonas del cuerpo → ejercicios de la biblioteca ----------
+   Todo vive en memoria hasta «Continuar»: ahí pasa a la pantalla de armado (Guardar
+   rutina o Entrenar). Una rutina creada se guarda aparte, en la configuración: las
+   rutinas base y el historial no se tocan. */
+function ejerciciosDeZona(z){
+  const out=[];
+  BIBLIOTECA.forEach(([,ls])=>ls.forEach(([n,,m])=>{ if(m===z) out.push(n) }));
+  misEjercicios.forEach(e=>{ if(e.m===z&&!enBiblioteca(e.n)&&!out.includes(e.n)) out.push(e.n) });
+  return out;
+}
+function vCrear(app,bin){
+  const zs=crearZonas, sel=new Set(crearEjs);
+  app.innerHTML=tabsElegir()+`<p class="ayuda-el">Toca una parte del cuerpo para ver los ejercicios que la trabajan.</p>
+    <div class="cuerpos cuerpos-crear">${FIGURAS.mapa("frente",new Set(zs))}${FIGURAS.mapa("espalda",new Set(zs))}</div>
+    <div class="zonas-nom" aria-label="Zonas elegidas">${SECTORES.map(n=>`<span class="${zs.includes(n)?"on":""}">${esc(n)}</span>`).join("")}</div>
+    ${zs.length?zs.slice().reverse().map(z=>{const ls=ejerciciosDeZona(z);
+      return `<div class="sec-lbl" style="margin:14px 0 6px">${esc(z)} · ${pl(ls.length,"ejercicio","ejercicios")}</div>`
+        +ls.map(n=>{const on=sel.has(n);
+          return `<div class="ej-fila${on?" on":""}"><span>${esc(n)}</span>
+            <button class="ej-mas" data-ficha="${esc(n)}" aria-label="Más sobre ${esc(n)}">⋯</button>
+            <button class="ej-add" data-cpick="${esc(n)}" aria-pressed="${on}" aria-label="${on?"Quitar ":"Agregar "}${esc(n)}"><i>${on?"✓":"+"}</i></button></div>`}).join("")}).join("")
+    :`<p class="ayuda-el" style="margin-top:12px">Todavía no eliges zonas.</p>`}`;
+  bin.innerHTML=`<button class="btn" id="crearSeguir" ${crearEjs.length?"":"disabled"}>${crearEjs.length?"Continuar · "+pl(crearEjs.length,"ejercicio","ejercicios"):"Agrega ejercicios"}</button>`;
+}
+const tabsElegir=()=>`<div class="tabs" role="tablist">
+    <button role="tab" aria-selected="${elegirTab==="rut"}" data-tab="rut">Rutinas</button>
+    <button role="tab" aria-selected="${elegirTab==="crear"}" data-tab="crear">+ Crear nueva</button></div>`;
+function limpiarCrear(){ crearZonas=[]; crearEjs=[] }
+function alternarZona(n){
+  if(vista==="elegir"){ crearZonas=crearZonas.includes(n)?crearZonas.filter(x=>x!==n):crearZonas.concat(n) }
+  else if(zonasSel.has(n)) zonasSel.delete(n); else zonasSel.add(n);
+  render();
+}
+/* lo elegido pasa a la pantalla de armado, que guarda la rutina o entrena */
+function seguirCrear(){
+  if(!crearEjs.length) return;
+  const zs=crearZonas.slice(), ejs=crearEjs.slice();
+  abrirSesion("libre"); if(!sesion) return;
+  ejs.forEach(n=>{const e={n,c:buscarCampos(n),abierto:true,nota:"",sets:[]}; e.sets=[semilla(e),semilla(e),semilla(e)]; sesion.ejercicios.push(e)});
+  sesion.desdeCrear=true; zonasSel=new Set(zs); render();
+}
+
+/* ---------- ficha del ejercicio ---------- */
+const TIPO_TXT={"peso+reps":"peso y reps","reps":"reps","segundos":"segundos","peso+metros":"peso y metros"};
+function datosFicha(n){
+  const b=BIBLIOTECA_LISTA.find(e=>e.nombre===n), p=misEjercicios.find(e=>e.n===n), f=FICHAS[n];
+  const m=sectorDe(n)||"", grupo=b?b.grupo:"Ejercicio propio";
+  const campos=b?TIPO_TXT[b.campos]:(p?{p:"peso y reps",r:"reps",s:"segundos",d:"peso y metros"}[p.t]:"")||"peso y reps";
+  const desc=f?f.desc:(m?`Ejercicio de ${grupo.toLowerCase()} que trabaja ${m.toLowerCase()}.`:"Ejercicio que agregaste tú.");
+  const claves=f?f.claves:[[ "Técnica", tip(n) ]];
+  return {m,grupo,campos,desc,claves,apoyo:f&&f.apoyo};
+}
+function vFicha(app,bin){
+  const n=fichaEj, d=datosFicha(n), en=crearEjs.includes(n);
+  app.innerHTML=`<section class="ficha-fig" aria-label="Cómo se hace">
+      ${ANIM[n]||`<span class="fig fig-xl" role="img" aria-label="Figura de ${esc(n)}">${FIGURAS.ejercicio(figuraDe(n),d.m)}</span>`}
+      ${d.m?`<span class="ficha-m"><i></i>${esc(d.m)}</span>`:""}${d.apoyo?`<span class="ficha-ap">apoyo: ${esc(d.apoyo)}</span>`:""}
+    </section>
+    <p class="ficha-desc">${esc(d.desc)}</p>
+    <h2 class="lbl-ini" style="margin:16px 0 8px">Claves</h2>
+    <div class="claves" style="grid-template-columns:repeat(${d.claves.length},minmax(0,1fr))">${d.claves.map(([t,x],i)=>`<div>
+      <span>${i+1}</span><b>${esc(t)}</b><em>${esc(x)}</em></div>`).join("")}</div>`;
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches){ const s=app.querySelector("svg.anim"); if(s&&s.pauseAnimations) s.pauseAnimations() }
+  bin.innerHTML=fichaDesde==="elegir"
+    ?`<button class="btn${en?" ghost":""}" data-cpick="${esc(n)}" data-volver="1" style="flex:1">${en?"Quitar de la rutina":"+ Agregar a la rutina"}</button>`
+    :`<button class="btn" id="atras2" style="flex:1">Volver</button>`;
+}
+
 /* ---------- elegir rutina: por sectores, con mini mapa ---------- */
 const listaY=a=>a.length>1?a.slice(0,-1).join(", ")+" y "+a[a.length-1]:a[0]||"";
 function vElegir(app,bin){
+  if(elegirTab==="crear") return vCrear(app,bin);
   const p=datosPlan();
   if(!elegirSel) elegirSel=p.pend.slice();
   const sel=SECTORES.filter(n=>elegirSel.includes(n));
@@ -689,7 +762,7 @@ function vElegir(app,bin){
   if(!rk.some(x=>x.r.clave===elegida)) elegida=rk[0]?rk[0].r.clave:null;
   const hoy=inicioDia(Date.now());
   const cuando=n=>{const d=Math.round((hoy-inicioDia(p.ultimo[n]))/864e5); return d<=0?"hoy":d===1?"ayer":"hace "+d+" días"};
-  app.innerHTML=`<p class="ayuda-el">${sel.length?"Ordenadas por lo que cubren de: "+esc(sel.join(", ")):"Sin sectores marcados: todas las rutinas"}</p>
+  app.innerHTML=tabsElegir()+`<p class="ayuda-el">${sel.length?"Ordenadas por lo que cubren de: "+esc(sel.join(", ")):"Sin sectores marcados: todas las rutinas"}</p>
     <div class="chips-x" role="group" aria-label="Sectores">${SECTORES.map(n=>`<button class="chip${sel.includes(n)?" on":""}" aria-pressed="${sel.includes(n)}" data-chip="${esc(n)}">${esc(n)}${
       p.pend.includes(n)?`<span class="falta">${p.obj[n]-(p.semana[n]||0)}</span>`:""}</button>`).join("")}</div>
     <div class="rut-ops" role="radiogroup" aria-label="Rutinas">${rk.map((x,i)=>{const r=x.r, on=r.clave===elegida, u=usoRut.get(r.clave);
@@ -1357,8 +1430,15 @@ function irAtras(){
   if(!puedeVolver()) return false;
   if(confirma){ const c=confirma; confirma=null; render(); if(c.alNo) c.alNo(); return true}   // atrás = Cancelar
   if(reordenar){reordenar=false;render();return true}
-  if(vista==="rutinas"||vista==="elegir"){vista="inicio";render();return true}
+  if(vista==="ficha"){ vista=fichaDesde||"inicio"; fichaEj=null; render(); return true}
+  if(vista==="elegir"&&elegirTab==="crear"&&crearEjs.length){        // lo elegido se pierde: pregunta antes
+    confirmar("salirCrear",{texto:`¿Salir sin crear la rutina? Se pierden ${pl(crearEjs.length,"ejercicio elegido","ejercicios elegidos")}.`,
+      si:"Salir sin guardar",no:"Seguir eligiendo"},()=>{ limpiarCrear(); elegirTab="rut"; vista="inicio"; render() });
+    return true}
+  if(vista==="rutinas"||vista==="elegir"){ if(vista==="elegir"){limpiarCrear(); elegirTab="rut"} vista="inicio";render();return true}
   if(vista==="zonas"){ if(panelRut){panelRut=false;render();return true}
+    if(sesion&&sesion.desdeCrear){                            // vuelve a + Crear nueva con lo que quedó elegido
+      crearEjs=sesion.ejercicios.map(e=>e.n); elegirTab="crear"; sesion=null; vista="elegir"; render(); return true}
     const v=sesion&&sesion.desdeRutinas?"rutinas":sesion&&sesion.desdeElegir?"elegir":"inicio"; sesion=null; vista=v; render(); return true}
   if(vista==="detalle"){vista="historial";render();return true}
   if(vista==="biblioteca"){
@@ -1414,7 +1494,7 @@ document.addEventListener("pointerdown",ev=>{
 
 document.addEventListener("click",ev=>{
   if(!ev.target||!ev.target.closest) return;
-  const t=ev.target.closest("[data-ir],[data-reco],[data-chip],[data-elegir],#irElegir,#elegirLibre,[data-abrir],[data-ok],[data-ver],[data-usar],[data-uniej],[data-unihist],[data-copia],[data-borrarses],[data-saca],[data-mas],[data-menos],[data-add],[data-quita],[data-quitaSes],[data-sector],[data-nsector],[data-ntipo],[data-nfig],[data-dibujo],[data-efig],[data-borrarej],[data-borrarRut],[data-editarRut],[data-copiarRut],[data-ocultarbase],[data-crear],[data-zona],#cancelar,#terminar,#addEj,#atras,#tema,#uni,#borrar,#volverSes,#ordenar,#finOrden,#confSi,#confNo,#guardarRut,#rutOk,#guardarCambios,#actualizarRut,#verRutinas,#crearRutina,#retomar,#restaurarBases,#irSesiones,#nuevoEjercicio,#guardarEj,#cancelarEj,#descartarCurso,#resetCortes,#exportar,#importar,#reabrir,#finSin,#finMarcar,#finVolver");
+  const t=ev.target.closest("[data-ir],[data-reco],[data-tab],[data-ficha],[data-cpick],#crearSeguir,#atras2,[data-chip],[data-elegir],#irElegir,#elegirLibre,[data-abrir],[data-ok],[data-ver],[data-usar],[data-uniej],[data-unihist],[data-copia],[data-borrarses],[data-saca],[data-mas],[data-menos],[data-add],[data-quita],[data-quitaSes],[data-sector],[data-nsector],[data-ntipo],[data-nfig],[data-dibujo],[data-efig],[data-borrarej],[data-borrarRut],[data-editarRut],[data-copiarRut],[data-ocultarbase],[data-crear],[data-zona],#cancelar,#terminar,#addEj,#atras,#tema,#uni,#borrar,#volverSes,#ordenar,#finOrden,#confSi,#confNo,#guardarRut,#rutOk,#guardarCambios,#actualizarRut,#verRutinas,#crearRutina,#retomar,#restaurarBases,#irSesiones,#nuevoEjercicio,#guardarEj,#cancelarEj,#descartarCurso,#resetCortes,#exportar,#importar,#reabrir,#finSin,#finMarcar,#finVolver");
   if(!t) return;
   // cualquier otro toque cancela las confirmaciones pendientes de la sesión
   if(finArmado&&!["terminar","finSin","finMarcar","finVolver"].includes(t.id)) finArmado=false;
@@ -1444,8 +1524,16 @@ function manejarClick(t){
       pausarSesion();
       abrirEditor(r.id); sesion.desdeSesion=true; render(); return}
     sesion=null; reordenar=false; vista="rutinas"; render(); return}
+  if(t.dataset.tab){ elegirTab=t.dataset.tab; render(); return}
+  if(t.dataset.ficha){ fichaDesde=vista; fichaEj=t.dataset.ficha; vista="ficha"; render(); return}
+  if(t.dataset.cpick){ const n=t.dataset.cpick;
+    crearEjs=crearEjs.includes(n)?crearEjs.filter(x=>x!==n):crearEjs.concat(n);
+    if(t.dataset.volver){ avisar(crearEjs.includes(n)?n+" agregado":n+" quitado"); vista=fichaDesde||"elegir"; fichaEj=null }
+    render(); return}
+  if(t.id==="crearSeguir"){ seguirCrear(); return}
+  if(t.id==="atras2"){ irAtras(); return}
   if(t.dataset.reco){ irReco(+t.dataset.reco); return}
-  if(t.id==="irElegir"){ elegirSel=null; elegida=null; sesion=null; reordenar=false; vista="elegir"; render(); return}
+  if(t.id==="irElegir"){ elegirTab="rut"; limpiarCrear(); elegirSel=null; elegida=null; sesion=null; reordenar=false; vista="elegir"; render(); return}
   if(t.dataset.chip){const n=t.dataset.chip;
     elegirSel=elegirSel.includes(n)?elegirSel.filter(x=>x!==n):elegirSel.concat(n); elegida=null; render(); return}
   if(t.dataset.elegir){ elegida=t.dataset.elegir; render(); return}
@@ -1542,9 +1630,7 @@ function manejarClick(t){
     if(sesion.ejercicios.length<=1){avisar("La rutina necesita al menos un ejercicio");return}
     const [q]=sesion.ejercicios.splice(i,1); render(); avisar(q.n+" quitado"); return}
   if(t.dataset.sector!=null){filtroSector=t.dataset.sector; render(); return}
-  if(t.dataset.zona){const z=t.dataset.zona;
-    if(zonasSel.has(z)) zonasSel.delete(z); else zonasSel.add(z);
-    render(); return}
+  if(t.dataset.zona){ alternarZona(t.dataset.zona); return}
   if(t.id==="guardarRut"){panelRut=!panelRut; render();
     const el=document.getElementById("rutN"); if(el){el.focus();el.select()} return}
   if(t.id==="rutOk"){const el=document.getElementById("rutN"), n=(el?el.value:"").trim();
@@ -1675,8 +1761,7 @@ function manejarClick(t){
 document.addEventListener("keydown",ev=>{
   const z=ev.target&&ev.target.closest&&ev.target.closest("[data-zona]");
   if(z&&(ev.key==="Enter"||ev.key===" ")){ ev.preventDefault();
-    const n=z.dataset.zona; if(zonasSel.has(n)) zonasSel.delete(n); else zonasSel.add(n);
-    render(); return}
+    alternarZona(z.dataset.zona); return}
   if(ev.key==="Enter"&&ev.target&&ev.target.id==="rutN"){ ev.preventDefault(); ev.target.blur();
     const ok=document.getElementById("rutOk"); if(ok) ok.click(); return}
   if(ev.key!=="Enter"||!ev.target||ev.target.id!=="rutNom") return;
