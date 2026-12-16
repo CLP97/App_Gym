@@ -4,7 +4,7 @@
 
    Al publicar un cambio, sube VERSION: el teléfono baja la versión nueva la
    próxima vez que tenga señal y la usa desde la siguiente apertura. */
-const VERSION = "2026-12-15.8";
+const VERSION = "2026-12-15.9";
 const CACHE = "pesas-enduro-" + VERSION;
 const ARCHIVOS = [
   "./",
@@ -22,11 +22,11 @@ const ARCHIVOS = [
   "./fonts/chakra-petch-600.woff2",
   "./fonts/chakra-petch-700.woff2",
   "./fonts/inter.woff2",
-  "./icons/favicon-64.png",
-  "./icons/apple-touch-icon.png",
-  "./icons/icon-192.png",
-  "./icons/icon-512.png",
-  "./icons/icon-maskable-512.png"
+  "./icons/rym-favicon-64.png",
+  "./icons/rym-apple-touch-icon.png",
+  "./icons/rym-icon-192.png",
+  "./icons/rym-icon-512.png",
+  "./icons/rym-icon-maskable-512.png"
 ];
 
 self.addEventListener("install", ev => {
