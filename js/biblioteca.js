@@ -1,5 +1,5 @@
 "use strict";
-/* Biblioteca de ejercicios de Pesas Enduro.
+/* Biblioteca de ejercicios de RYM.
    Este es el único lugar donde se agregan, cambian o quitan ejercicios de la biblioteca.
    Una entrada por ejercicio:
      nombre   cómo aparece en la app (no lo cambies si ya lo usaste: el historial lo guarda por nombre)

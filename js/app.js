@@ -439,7 +439,7 @@ function render(){
   barra.hidden = true; bin.innerHTML="";
 
   const y=window.scrollY;
-  if(vista==="inicio"){ tit.textContent="Pesas Enduro"; sub.textContent=subInicio(); vInicio(app) }
+  if(vista==="inicio"){ tit.textContent="RYM"; sub.textContent=subInicio(); vInicio(app) }
   else if(vista==="elegir"){ tit.textContent="Elegir entrenamiento";
     sub.textContent=elegirTab==="crear"?(crearEjs.length?pl(crearEjs.length,"ejercicio elegido","ejercicios elegidos"):"Arma una rutina nueva"):"Por sectores pendientes";
     vElegir(app,bin); barra.hidden=false }
@@ -1329,7 +1329,7 @@ function armarRespaldo(){
   return {
     formato:"pesas-enduro-respaldo",
     version:1,
-    app:"Pesas Enduro",
+    app:"RYM",
     exportado:d.toISOString(),
     exportadoLocal:local,
     origen:"solo-telefono",
@@ -1417,7 +1417,7 @@ async function importarRespaldo(archivo){
     msg="Importado: "+partes.join(", ");
     if(r.invalidas) msg+=". "+pl(r.invalidas,"sesión ilegible omitida","sesiones ilegibles omitidas");
   }catch(e){
-    msg=e&&e.message==="formato"?"Ese archivo no es un respaldo de Pesas Enduro"
+    msg=e&&e.message==="formato"?"Ese archivo no es un respaldo de RYM"
       :e&&e.message==="version"?"Ese respaldo es de una versión más nueva de la app"
       :"No se pudo importar. No se cambió nada";
   }
