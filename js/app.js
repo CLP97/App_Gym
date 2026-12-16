@@ -588,7 +588,7 @@ function cuandoFue(t,may){
 }
 function subInicio(){
   const h=PLAN.hecho(historial,sectorDe,Date.now());
-  return "Semana: "+h.sesiones+" de "+SESIONES_SEMANA+" sesiones";
+  return pl(h.sesiones,"sesión","sesiones")+" esta semana";
 }
 /* mini mapa de una rutina: 4 o más series lleno, menos a medias */
 function nivelesDe(s){const n={}; for(const m in s) n[m]=s[m]>=4?2:1; return n}
